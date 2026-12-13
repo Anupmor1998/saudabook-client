@@ -201,6 +201,13 @@ export async function getOrders(params = {}) {
   return response.data;
 }
 
+export async function getSuggestedLotMeters(params = {}) {
+  const response = await axiosClient.get("/orders/suggested-lot-meters", {
+    params,
+  });
+  return response.data;
+}
+
 export async function createOrder(data) {
   const response = await axiosClient.post("/orders", data);
   return response.data;

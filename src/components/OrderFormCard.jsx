@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import {
   getMyRemarkTemplates,
   createOrder,
+  getSuggestedLotMeters,
   getCustomers,
   getManufacturers,
   getOrders,
@@ -116,6 +117,10 @@ function OrderFormCard({ refreshSignal = 0 }) {
   const [remarkOptions, setRemarkOptions] = useState([]);
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const [lotMetersBasis, setLotMetersBasis] = useState(randomLotMeters);
+  const [lotMetersMeta, setLotMetersMeta] = useState({ source: "RANDOM", sampleSize: 0 });
+  const [lotMetersRefreshKey, setLotMetersRefreshKey] = useState(0);
+  const lotMetersRequestSeqRef = useRef(0);
+  const lotMetersPendingPromiseRef = useRef(null);
 
   // Quick Add Customer state
   const [quickCustomerModalOpen, setQuickCustomerModalOpen] = useState(false);
@@ -231,11 +236,73 @@ function OrderFormCard({ refreshSignal = 0 }) {
     selectedCustomerLotRate,
   ]);
 
+  const needsLotMetersBasis =
+    quantityUnit === "LOT" ||
+    quantityUnit === "TAKKA" ||
+    (quantityUnit === "METER" && selectedCustomerCommissionBase === "LOT");
+
   useEffect(() => {
-    if (quantityUnit === "LOT" || quantityUnit === "TAKKA") {
-      setLotMetersBasis(randomLotMeters());
+    if (!needsLotMetersBasis) {
+      lotMetersPendingPromiseRef.current = null;
+      return undefined;
     }
-  }, [quantityUnit]);
+
+    if (!selectedCustomerId && !selectedManufacturerId) {
+      lotMetersPendingPromiseRef.current = null;
+      setLotMetersBasis(randomLotMeters());
+      setLotMetersMeta({ source: "RANDOM", sampleSize: 0 });
+      return undefined;
+    }
+
+    const requestSeq = ++lotMetersRequestSeqRef.current;
+    let active = true;
+    const params = {};
+    if (selectedCustomerId) params.customerId = selectedCustomerId;
+    if (selectedManufacturerId) params.manufacturerId = selectedManufacturerId;
+
+    const pendingPromise = getSuggestedLotMeters(params)
+      .then((data) => {
+        const resolvedMeters = Number(data?.lotMeters);
+        const resolved = {
+          lotMeters: Number.isFinite(resolvedMeters) && resolvedMeters > 0 ? resolvedMeters : randomLotMeters(),
+          source: data?.source || "RANDOM",
+          sampleSize: Number(data?.sampleSize || 0),
+        };
+        if (active && requestSeq === lotMetersRequestSeqRef.current) {
+          setLotMetersBasis(resolved.lotMeters);
+          setLotMetersMeta({ source: resolved.source, sampleSize: resolved.sampleSize });
+        }
+        return resolved;
+      })
+      .catch(() => {
+        const fallback = {
+          lotMeters: randomLotMeters(),
+          source: "RANDOM",
+          sampleSize: 0,
+        };
+        if (active && requestSeq === lotMetersRequestSeqRef.current) {
+          setLotMetersBasis(fallback.lotMeters);
+          setLotMetersMeta({ source: "RANDOM", sampleSize: 0 });
+        }
+        return fallback;
+      })
+      .finally(() => {
+        if (requestSeq === lotMetersRequestSeqRef.current) {
+          lotMetersPendingPromiseRef.current = null;
+        }
+      });
+
+    lotMetersPendingPromiseRef.current = pendingPromise;
+
+    return () => {
+      active = false;
+    };
+  }, [
+    needsLotMetersBasis,
+    selectedCustomerId,
+    selectedManufacturerId,
+    lotMetersRefreshKey,
+  ]);
 
   function findOptionByLabel(options, label) {
     return options.find((item) => normalize(item.label) === normalize(label));
@@ -676,6 +743,19 @@ function OrderFormCard({ refreshSignal = 0 }) {
   async function executeOrderSubmit(values, finalQualityName) {
     setStatus({ error: "" });
 
+    const requiresLotMeters =
+      values.quantityUnit === "LOT" ||
+      values.quantityUnit === "TAKKA" ||
+      (values.quantityUnit === "METER" && selectedCustomerCommissionBase === "LOT");
+
+    let effectiveLotMetersBasis = lotMetersBasis;
+    if (requiresLotMeters && lotMetersPendingPromiseRef.current) {
+      const pendingResolved = await lotMetersPendingPromiseRef.current;
+      if (pendingResolved?.lotMeters > 0) {
+        effectiveLotMetersBasis = pendingResolved.lotMeters;
+      }
+    }
+
     const payload = {
       customerId: selectedCustomerId,
       manufacturerId: selectedManufacturerId,
@@ -683,12 +763,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
       rate: Number(values.rate),
       quantity: Number(values.quantity),
       quantityUnit: values.quantityUnit,
-      lotMeters:
-        values.quantityUnit === "LOT" ||
-        values.quantityUnit === "TAKKA" ||
-        (values.quantityUnit === "METER" && selectedCustomerCommissionBase === "LOT")
-          ? round2(lotMetersBasis)
-          : null,
+      lotMeters: requiresLotMeters ? round2(effectiveLotMetersBasis) : null,
       paymentDueOn:
         values.paymentDueOn === "" || values.paymentDueOn === null
           ? null
@@ -736,6 +811,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
       setValue("customerRemark", "");
       setValue("manufacturerRemark", "");
       setValue("orderDate", getTodayDate());
+      setLotMetersRefreshKey((prev) => prev + 1);
 
       const customerLink = createdOrder?.whatsappLinks?.customer || "";
       const manufacturerLink = createdOrder?.whatsappLinks?.manufacturer || "";
@@ -1041,6 +1117,14 @@ function OrderFormCard({ refreshSignal = 0 }) {
                 ? `Rate: ₹${selectedCustomerLotRate}/lot`
                 : `Rate: ${selectedCustomerCommissionPercent}% + GST`}
             </p>
+            {needsLotMetersBasis && Number(quantity) > 0 ? (
+              <p className="mt-0.5 text-[11px] muted-text">
+                Lot basis: {round2(lotMetersBasis).toFixed(2)} m{" "}
+                {lotMetersMeta.source !== "RANDOM" && lotMetersMeta.sampleSize > 0
+                  ? `(avg of ${lotMetersMeta.sampleSize} orders)`
+                  : "(default range)"}
+              </p>
+            ) : null}
           </div>
         </div>
 

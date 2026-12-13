@@ -23,6 +23,7 @@ import {
   getManufacturers,
   getOrderById,
   getOrders,
+  getSuggestedLotMeters,
   updateOrder,
 } from "../lib/api";
 
@@ -322,6 +323,7 @@ function OrdersPage() {
     orderDate: "",
   });
   const [lotMetersBasis, setLotMetersBasis] = useState(randomLotMeters);
+  const editLotMetersRequestSeqRef = useRef(0);
   const [editLoading, setEditLoading] = useState(false);
 
   const [deleteItem, setDeleteItem] = useState(null);
@@ -486,6 +488,7 @@ function OrdersPage() {
       manufacturerRemark: item.manufacturerRemark ?? "",
       orderDate: toDateInput(item.orderDate),
     });
+    editLotMetersRequestSeqRef.current += 1;
     if (item.lotMeters) {
       setLotMetersBasis(Number(item.lotMeters));
     } else {
@@ -1229,8 +1232,26 @@ function OrdersPage() {
                 value={form.quantityUnit}
                 onChange={(nextUnit) => {
                   setForm((prev) => ({ ...prev, quantityUnit: nextUnit }));
-                  if (nextUnit === "LOT" || nextUnit === "TAKKA") {
+                  if ((nextUnit === "LOT" || nextUnit === "TAKKA") && !editItem?.lotMeters) {
+                    const reqSeq = ++editLotMetersRequestSeqRef.current;
                     setLotMetersBasis(randomLotMeters());
+                    if (form.customerId || form.manufacturerId) {
+                      const params = {};
+                      if (form.customerId) params.customerId = form.customerId;
+                      if (form.manufacturerId) params.manufacturerId = form.manufacturerId;
+                      getSuggestedLotMeters(params)
+                        .then((data) => {
+                          const resolved = Number(data?.lotMeters);
+                          if (
+                            reqSeq === editLotMetersRequestSeqRef.current &&
+                            Number.isFinite(resolved) &&
+                            resolved > 0
+                          ) {
+                            setLotMetersBasis(resolved);
+                          }
+                        })
+                        .catch(() => {});
+                    }
                   }
                 }}
                 options={[
