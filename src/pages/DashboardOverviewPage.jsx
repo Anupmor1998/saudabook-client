@@ -339,139 +339,630 @@ function PartyLeaderboard({
   );
 }
 
+function SvgCheckCircleIcon({ className = "h-4 w-4 shrink-0" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+function SvgTrendIcon({ className = "h-4 w-4 shrink-0" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+      <polyline points="16 7 22 7 22 13" />
+    </svg>
+  );
+}
+
 function DecliningCustomersSection({
+  customerPerformance,
   decliningMap,
   comparisonMonths,
   selectedMonth,
   onMonthChange,
   loading,
 }) {
+  const [comparisonMode, setComparisonMode] = useState("ytd"); // "ytd" | "yoy_month" | "mom"
+  const [fullYearBaseline, setFullYearBaseline] = useState("same_period"); // "same_period" | "full_past"
+  const [selectedYoyMonth, setSelectedYoyMonth] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all"); // "all" | "declined" | "grew"
+  const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState(1);
-  const currentDeclining = decliningMap?.[selectedMonth] || [];
-  const activeMonthMeta = comparisonMonths.find((m) => m.key === selectedMonth);
 
+  const yoyMonths = customerPerformance?.yoyMonths || [];
+  const momMonths = customerPerformance?.momMonths || [];
+
+  // Initialize or keep YoY month in sync when FY changes
+  useEffect(() => {
+    if (yoyMonths.length === 0) {
+      setSelectedYoyMonth("");
+      return;
+    }
+    const stillValid = yoyMonths.some((m) => m.key === selectedYoyMonth);
+    if (!stillValid) {
+      setSelectedYoyMonth(yoyMonths[yoyMonths.length - 1].key);
+    }
+  }, [yoyMonths, selectedYoyMonth]);
+
+  // Reset to page 1 whenever view, period, filter, or search changes
   useEffect(() => {
     setPage(1);
-  }, [selectedMonth]);
+  }, [
+    comparisonMode,
+    fullYearBaseline,
+    selectedYoyMonth,
+    selectedMonth,
+    statusFilter,
+    searchTerm,
+  ]);
+
+  // Resolve the active comparison dataset for the selected mode
+  const activeDataset = useMemo(() => {
+    if (comparisonMode === "ytd" && customerPerformance) {
+      const useFullPast =
+        customerPerformance.isOngoingFy && fullYearBaseline === "full_past";
+      const bucket = useFullPast
+        ? customerPerformance.fullYearVsPastFull
+        : customerPerformance.ytdWindow;
+      return {
+        currLabel: bucket?.currLabel || "",
+        prevLabel: bucket?.prevLabel || "",
+        items: bucket?.items || [],
+        summary: bucket?.summary || null,
+        subtitle: bucket
+          ? `Comparing ${bucket.currLabel} against ${bucket.prevLabel}.`
+          : "Full-year customer growth and decline comparison.",
+      };
+    }
+
+    if (comparisonMode === "yoy_month" && customerPerformance) {
+      const target =
+        yoyMonths.find((m) => m.key === selectedYoyMonth) ||
+        yoyMonths[yoyMonths.length - 1];
+      return {
+        currLabel: target?.currLabel || "",
+        prevLabel: target?.prevLabel || "",
+        items: target?.items || [],
+        summary: target?.summary || null,
+        subtitle: target
+          ? `Same-month Year-over-Year comparison: ${target.currLabel} vs ${target.prevLabel}.`
+          : "Same-month Year-over-Year comparison.",
+      };
+    }
+
+    // "mom" (Month vs Previous Month in same FY)
+    if (momMonths.length > 0) {
+      const target =
+        momMonths.find((m) => m.key === selectedMonth) ||
+        momMonths[momMonths.length - 1];
+      return {
+        currLabel: target?.currLabel || "",
+        prevLabel: target?.prevLabel || "",
+        items: target?.items || [],
+        summary: target?.summary || null,
+        subtitle: target
+          ? `Month-over-Month comparison: ${target.currLabel} vs ${target.prevLabel}.`
+          : "Month-over-Month customer comparison.",
+      };
+    }
+
+    // Legacy fallback if older server response
+    const fallbackItems = (decliningMap?.[selectedMonth] || []).map((c) => ({
+      id: c.id,
+      firmName: c.firmName,
+      name: c.name,
+      previousLot: c.previousMonthLot,
+      currentLot: c.currentMonthLot,
+      lotDiff: (c.currentMonthLot || 0) - (c.previousMonthLot || 0),
+      previousOrders: c.previousMonthOrders,
+      currentOrders: c.currentMonthOrders,
+      changeType: "decline",
+      changePercent: c.dropPercent,
+      yearlyHistory: [],
+    }));
+    const activeMonthMeta = comparisonMonths.find(
+      (m) => m.key === selectedMonth,
+    );
+    return {
+      currLabel: activeMonthMeta?.currLabel || "Curr",
+      prevLabel: activeMonthMeta?.prevLabel || "Prev",
+      items: fallbackItems,
+      summary: null,
+      subtitle: activeMonthMeta
+        ? `Customers with reduced LOT in ${activeMonthMeta.currLabel} compared to ${activeMonthMeta.prevLabel}.`
+        : "Customers with reduced orders compared to the previous month.",
+    };
+  }, [
+    comparisonMode,
+    customerPerformance,
+    fullYearBaseline,
+    yoyMonths,
+    selectedYoyMonth,
+    momMonths,
+    selectedMonth,
+    decliningMap,
+    comparisonMonths,
+  ]);
+
+  const filteredItems = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    let list = (activeDataset.items || []).filter((item) => {
+      if (statusFilter === "declined" && item.changeType !== "decline") {
+        return false;
+      }
+      if (
+        statusFilter === "grew" &&
+        item.changeType !== "growth" &&
+        item.changeType !== "new"
+      ) {
+        return false;
+      }
+      if (query) {
+        const firm = (item.firmName || "").toLowerCase();
+        const person = (item.name || "").toLowerCase();
+        if (!firm.includes(query) && !person.includes(query)) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    if (statusFilter === "declined") {
+      list = [...list].sort((a, b) => {
+        const pctDiff = (b.changePercent ?? 0) - (a.changePercent ?? 0);
+        if (pctDiff !== 0) return pctDiff;
+        return Math.abs(b.lotDiff) - Math.abs(a.lotDiff);
+      });
+    } else if (statusFilter === "grew") {
+      list = [...list].sort((a, b) => {
+        if (a.changeType === "growth" && b.changeType !== "growth") return -1;
+        if (b.changeType === "growth" && a.changeType !== "growth") return 1;
+        if (a.changeType === "growth" && b.changeType === "growth") {
+          const pctDiff = (b.changePercent ?? 0) - (a.changePercent ?? 0);
+          if (pctDiff !== 0) return pctDiff;
+        }
+        return b.lotDiff - a.lotDiff;
+      });
+    }
+
+    return list;
+  }, [activeDataset.items, statusFilter, searchTerm]);
 
   const PAGE_SIZE = 6;
-  const totalPages = Math.ceil(currentDeclining.length / PAGE_SIZE);
-  const paginatedCustomers = currentDeclining.slice(
+  const totalPages = Math.ceil(filteredItems.length / PAGE_SIZE);
+  const paginatedCustomers = filteredItems.slice(
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
   );
 
+  const summary = activeDataset.summary;
+  const totalCount = (activeDataset.items || []).length;
+  const declinedCount = summary
+    ? summary.declinedCount
+    : (activeDataset.items || []).filter((i) => i.changeType === "decline")
+        .length;
+  const grewCount = summary
+    ? summary.growthCount + summary.newCount
+    : (activeDataset.items || []).filter(
+        (i) => i.changeType === "growth" || i.changeType === "new",
+      ).length;
+
+  const isMomUnavailable =
+    comparisonMode === "mom" &&
+    momMonths.length === 0 &&
+    comparisonMonths.length === 0;
+
   return (
     <div className="mt-5 min-w-0 rounded-2xl border border-border bg-surface p-3.5 sm:p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="font-semibold">Declining Customers</h3>
-          {currentDeclining.length > 0 ? (
-            <span className="inline-flex items-center rounded-full border border-red-400/40 bg-red-500/10 px-2 py-0.5 text-xs font-bold text-red-500">
-              {currentDeclining.length}
-            </span>
-          ) : (
-            <span className="text-emerald-500" title="All active">
-              ✓
-            </span>
-          )}
+      {/* Header Row */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SvgTrendIcon className="h-4 w-4 text-accent shrink-0" />
+            <h3 className="font-semibold">Customer Performance</h3>
+            {declinedCount > 0 ? (
+              <span className="inline-flex items-center rounded-full border border-red-400/40 bg-red-500/10 px-2 py-0.5 text-xs font-bold text-red-500">
+                {declinedCount} Declined
+              </span>
+            ) : null}
+            {grewCount > 0 ? (
+              <span className="inline-flex items-center rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-emerald-500">
+                {grewCount} Grew
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1 text-xs muted-text">{activeDataset.subtitle}</p>
         </div>
 
-        {comparisonMonths.length > 0 ? (
-          <select
-            className="form-input py-1.5 px-3 text-xs w-full sm:w-auto sm:max-w-[15rem]"
-            value={selectedMonth}
-            onChange={(e) => onMonthChange(e.target.value)}
-            disabled={loading}
-          >
-            {comparisonMonths.map((m) => (
-              <option key={m.key} value={m.key}>
-                {m.label}
+        {/* Mode Tabs + Period Dropdown */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="inline-flex rounded-xl border border-border bg-bg p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setComparisonMode("ytd")}
+              className={`rounded-lg px-2.5 py-1.5 font-medium transition whitespace-nowrap ${
+                comparisonMode === "ytd"
+                  ? "bg-surface text-text shadow-sm border border-border/80"
+                  : "muted-text hover:text-text"
+              }`}
+            >
+              Full Year (YoY)
+            </button>
+            <button
+              type="button"
+              onClick={() => setComparisonMode("yoy_month")}
+              className={`rounded-lg px-2.5 py-1.5 font-medium transition whitespace-nowrap ${
+                comparisonMode === "yoy_month"
+                  ? "bg-surface text-text shadow-sm border border-border/80"
+                  : "muted-text hover:text-text"
+              }`}
+            >
+              Same Month (YoY)
+            </button>
+            <button
+              type="button"
+              onClick={() => setComparisonMode("mom")}
+              className={`rounded-lg px-2.5 py-1.5 font-medium transition whitespace-nowrap ${
+                comparisonMode === "mom"
+                  ? "bg-surface text-text shadow-sm border border-border/80"
+                  : "muted-text hover:text-text"
+              }`}
+            >
+              Prev Month (MoM)
+            </button>
+          </div>
+
+          {comparisonMode === "ytd" && customerPerformance?.isOngoingFy ? (
+            <select
+              className="form-input py-1.5 px-3 text-xs w-full sm:w-auto sm:max-w-[14rem]"
+              value={fullYearBaseline}
+              onChange={(e) => setFullYearBaseline(e.target.value)}
+              disabled={loading}
+              aria-label="Full year comparison baseline"
+            >
+              <option value="same_period">
+                Same Period (1 Apr – Present)
               </option>
-            ))}
-          </select>
+              <option value="full_past">
+                vs Full FY {customerPerformance.previousFyLabel}
+              </option>
+            </select>
+          ) : null}
+
+          {comparisonMode === "yoy_month" && yoyMonths.length > 0 ? (
+            <select
+              className="form-input py-1.5 px-3 text-xs w-full sm:w-auto sm:max-w-[15rem]"
+              value={selectedYoyMonth}
+              onChange={(e) => setSelectedYoyMonth(e.target.value)}
+              disabled={loading}
+              aria-label="Select month for year-over-year comparison"
+            >
+              {yoyMonths.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
+          {comparisonMode === "mom" &&
+          (momMonths.length > 0 || comparisonMonths.length > 0) ? (
+            <select
+              className="form-input py-1.5 px-3 text-xs w-full sm:w-auto sm:max-w-[15rem]"
+              value={
+                selectedMonth ||
+                (momMonths.length > 0
+                  ? momMonths[momMonths.length - 1].key
+                  : comparisonMonths[comparisonMonths.length - 1]?.key || "")
+              }
+              onChange={(e) => onMonthChange(e.target.value)}
+              disabled={loading}
+              aria-label="Select month for month-over-month comparison"
+            >
+              {(momMonths.length > 0 ? momMonths : comparisonMonths).map(
+                (m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.label}
+                  </option>
+                ),
+              )}
+            </select>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Overall Summary Strip */}
+      {!loading && summary ? (
+        <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-border bg-bg/60 p-2.5 text-xs sm:grid-cols-4">
+          <div>
+            <p className="text-[11px] muted-text truncate" title={activeDataset.prevLabel}>
+              Prev ({activeDataset.prevLabel || "Prior"})
+            </p>
+            <p className="mt-0.5 font-semibold text-text">
+              {formatCompactAmount(summary.totalPreviousLot)} LOT{" "}
+              <span className="font-normal muted-text">
+                ({summary.totalPreviousOrders})
+              </span>
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] muted-text truncate" title={activeDataset.currLabel}>
+              Curr ({activeDataset.currLabel || "Current"})
+            </p>
+            <p className="mt-0.5 font-semibold text-text">
+              {formatCompactAmount(summary.totalCurrentLot)} LOT{" "}
+              <span className="font-normal muted-text">
+                ({summary.totalCurrentOrders})
+              </span>
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] muted-text">Net Change</p>
+            <p
+              className={`mt-0.5 font-semibold ${
+                summary.overallChangeType === "decline"
+                  ? "text-red-500"
+                  : summary.overallChangeType === "growth" ||
+                      summary.overallChangeType === "new"
+                    ? "text-emerald-500"
+                    : "text-text"
+              }`}
+            >
+              {summary.totalLotDiff >= 0 ? "+" : ""}
+              {formatCompactAmount(summary.totalLotDiff)} LOT
+              {summary.overallChangePercent !== null &&
+              summary.overallChangePercent > 0
+                ? ` (${summary.overallChangeType === "decline" ? "-" : "+"}${summary.overallChangePercent}%)`
+                : ""}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] muted-text">Breakdown</p>
+            <p className="mt-0.5 font-medium text-text">
+              <span className="text-emerald-500">
+                {summary.growthCount} Grew
+              </span>
+              {summary.newCount > 0 ? (
+                <span className="text-sky-500"> · {summary.newCount} New</span>
+              ) : null}{" "}
+              · <span className="text-red-500">{summary.declinedCount} Drop</span>
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Prior-Year Empty Data Notice (YoY modes only) */}
+      {!loading &&
+      (comparisonMode === "ytd" || comparisonMode === "yoy_month") &&
+      summary &&
+      !summary.hasPreviousData &&
+      totalCount > 0 ? (
+        <div className="mt-2.5 rounded-xl border border-border bg-bg px-3 py-2 text-xs muted-text">
+          No orders were recorded in{" "}
+          <span className="font-medium text-text">
+            {activeDataset.prevLabel}
+          </span>
+          . Active customers in{" "}
+          <span className="font-medium text-text">
+            {activeDataset.currLabel}
+          </span>{" "}
+          are marked as New; YoY percentages will compute automatically once prior-year data exists for that period.
+        </div>
+      ) : null}
+
+      {/* Filter Pills + Search */}
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={`rounded-full border px-3 py-1 font-medium transition ${
+              statusFilter === "all"
+                ? "border-accent bg-accent/10 text-accent"
+                : "border-border bg-bg muted-text hover:text-text"
+            }`}
+          >
+            All ({totalCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("declined")}
+            className={`rounded-full border px-3 py-1 font-medium transition ${
+              statusFilter === "declined"
+                ? "border-red-400/50 bg-red-500/10 text-red-500"
+                : "border-border bg-bg muted-text hover:text-text"
+            }`}
+          >
+            Declined ({declinedCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("grew")}
+            className={`rounded-full border px-3 py-1 font-medium transition ${
+              statusFilter === "grew"
+                ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-500"
+                : "border-border bg-bg muted-text hover:text-text"
+            }`}
+          >
+            Grew ({grewCount})
+          </button>
+        </div>
+
+        {totalCount > 0 ? (
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search customer..."
+            className="form-input py-1 px-3 text-xs w-full sm:w-52"
+          />
         ) : null}
       </div>
 
-      <p className="mt-1 text-xs muted-text">
-        {activeMonthMeta
-          ? `Customers with reduced LOT in ${activeMonthMeta.currLabel} compared to ${activeMonthMeta.prevLabel}. Reach out to recover orders.`
-          : "Customers with reduced orders compared to the previous month."}
-      </p>
-
-      <div className="mt-4">
+      {/* Cards Grid */}
+      <div className="mt-3.5">
         {loading ? (
           <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-border text-sm muted-text">
             Loading...
           </div>
-        ) : currentDeclining.length === 0 ? (
+        ) : isMomUnavailable ? (
+          <div className="flex h-32 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-bg px-4 py-4 text-center">
+            <h4 className="text-sm font-semibold">
+              Need at least 2 elapsed months
+            </h4>
+            <p className="mt-1 text-xs muted-text">
+              Month-over-Month comparison appears once the selected FY has two elapsed months. Try Full Year (YoY) or Same Month (YoY).
+            </p>
+          </div>
+        ) : filteredItems.length === 0 ? (
           <div className="flex h-32 flex-col items-center justify-center rounded-xl border border-dashed border-emerald-400/30 bg-emerald-500/5 px-4 py-4 text-center">
-            <span className="text-xl">🎉</span>
-            <h4 className="mt-1 text-sm font-semibold text-emerald-600">
-              No declining customers!
+            <SvgCheckCircleIcon className="h-6 w-6 text-emerald-500" />
+            <h4 className="mt-1.5 text-sm font-semibold text-emerald-600">
+              {searchTerm.trim()
+                ? "No matching customers found"
+                : statusFilter === "declined"
+                  ? "No declining customers!"
+                  : statusFilter === "grew"
+                    ? "No customer growth recorded"
+                    : "No customer orders in this comparison"}
             </h4>
             <p className="mt-0.5 text-xs muted-text">
-              {activeMonthMeta
-                ? `All active customers maintained or increased their orders in ${activeMonthMeta.currLabel}.`
-                : "No customer decline detected for this period."}
+              {searchTerm.trim()
+                ? "Try clearing the search box or switching the filter."
+                : statusFilter === "declined"
+                  ? `No customer dropped in LOT in ${activeDataset.currLabel || "this period"} compared to ${activeDataset.prevLabel || "the prior period"}.`
+                  : "Switch comparison mode or select another period."}
             </p>
           </div>
         ) : (
           <>
             <div className="grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {paginatedCustomers.map((customer) => (
-                <div
-                  key={customer.id}
-                  className="min-w-0 rounded-xl border border-red-400/30 bg-red-500/5 p-3 transition hover:border-red-400/50"
-                >
-                  {/* Top: Firm Name & Drop Badge */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-text">
-                        {customer.firmName || customer.name}
-                      </p>
-                      {customer.name && customer.name !== customer.firmName ? (
-                        <p className="truncate text-xs muted-text">
-                          {customer.name}
-                        </p>
-                      ) : null}
-                    </div>
-                    <span className="shrink-0 rounded-full border border-red-400/40 bg-red-500/10 px-2 py-0.5 text-xs font-bold text-red-500 whitespace-nowrap">
-                      ↓ {customer.dropPercent}% drop
-                    </span>
-                  </div>
+              {paginatedCustomers.map((customer) => {
+                const isDecline = customer.changeType === "decline";
+                const isGrowth = customer.changeType === "growth";
+                const isNew = customer.changeType === "new";
 
-                  {/* Bottom: Previous vs Current comparison */}
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-red-400/20 pt-2 text-xs">
-                    <span className="text-muted-text">
-                      Prev:{" "}
-                      <span className="font-semibold text-text">
-                        {customer.previousMonthLot} LOT
+                const cardClasses = isDecline
+                  ? "border-red-400/30 bg-red-500/5 hover:border-red-400/50"
+                  : isGrowth
+                    ? "border-emerald-400/30 bg-emerald-500/5 hover:border-emerald-400/50"
+                    : isNew
+                      ? "border-sky-400/30 bg-sky-500/5 hover:border-sky-400/50"
+                      : "border-border bg-bg/60 hover:border-border";
+
+                const dividerClass = isDecline
+                  ? "border-red-400/20"
+                  : isGrowth
+                    ? "border-emerald-400/20"
+                    : isNew
+                      ? "border-sky-400/20"
+                      : "border-border";
+
+                return (
+                  <div
+                    key={customer.id}
+                    className={`min-w-0 rounded-xl border p-3 transition ${cardClasses}`}
+                  >
+                    {/* Top: Firm Name & Change Badge */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-text">
+                          {customer.firmName || customer.name}
+                        </p>
+                        {customer.name && customer.name !== customer.firmName ? (
+                          <p className="truncate text-xs muted-text">
+                            {customer.name}
+                          </p>
+                        ) : null}
+                      </div>
+                      {isDecline ? (
+                        <span className="shrink-0 rounded-full border border-red-400/40 bg-red-500/10 px-2 py-0.5 text-xs font-bold text-red-500 whitespace-nowrap">
+                          -{customer.changePercent}% drop
+                        </span>
+                      ) : isGrowth ? (
+                        <span className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-emerald-500 whitespace-nowrap">
+                          +{customer.changePercent}% growth
+                        </span>
+                      ) : isNew ? (
+                        <span className="shrink-0 rounded-full border border-sky-400/40 bg-sky-500/10 px-2 py-0.5 text-xs font-bold text-sky-500 whitespace-nowrap">
+                          New
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full border border-border bg-bg px-2 py-0.5 text-xs font-semibold muted-text whitespace-nowrap">
+                          0% same
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Middle: Previous vs Current comparison */}
+                    <div
+                      className={`mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t pt-2 text-xs ${dividerClass}`}
+                    >
+                      <span className="muted-text">
+                        Prev:{" "}
+                        <span className="font-semibold text-text">
+                          {customer.previousLot} LOT
+                        </span>
+                        <span className="text-[11px] opacity-75">
+                          {" "}
+                          ({customer.previousOrders}{" "}
+                          {customer.previousOrders === 1 ? "order" : "orders"})
+                        </span>
                       </span>
-                      <span className="text-[11px] opacity-75">
-                        {" "}
-                        ({customer.previousMonthOrders}{" "}
-                        {customer.previousMonthOrders === 1
-                          ? "order"
-                          : "orders"}
-                        )
+                      <span className="muted-text">
+                        Curr:{" "}
+                        <span className="font-semibold text-text">
+                          {customer.currentLot} LOT
+                        </span>
+                        <span className="text-[11px] opacity-75">
+                          {" "}
+                          ({customer.currentOrders}{" "}
+                          {customer.currentOrders === 1 ? "order" : "orders"})
+                        </span>
                       </span>
-                    </span>
-                    <span className="text-muted-text">
-                      Curr:{" "}
-                      <span className="font-semibold text-text">
-                        {customer.currentMonthLot} LOT
-                      </span>
-                      <span className="text-[11px] opacity-75">
-                        {" "}
-                        ({customer.currentMonthOrders}{" "}
-                        {customer.currentMonthOrders === 1 ? "order" : "orders"}
-                        )
-                      </span>
-                    </span>
+                    </div>
+
+                    {/* Optional Multi-Year Row (when 3+ years of history exist) */}
+                    {Array.isArray(customer.yearlyHistory) &&
+                    customer.yearlyHistory.length >= 3 ? (
+                      <div
+                        className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-1.5 text-[11px] muted-text ${dividerClass}`}
+                      >
+                        <span className="font-medium">Yearly:</span>
+                        {customer.yearlyHistory.map((yr) => (
+                          <span key={yr.fyStartYear} className="whitespace-nowrap">
+                            {yr.shortLabel}:{" "}
+                            <span className="font-semibold text-text">
+                              {yr.lot}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Pagination Controls */}
@@ -479,8 +970,8 @@ function DecliningCustomersSection({
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-border pt-3 text-xs">
                 <span className="muted-text">
                   Showing {(page - 1) * PAGE_SIZE + 1} -{" "}
-                  {Math.min(page * PAGE_SIZE, currentDeclining.length)} of{" "}
-                  {currentDeclining.length} declining customers
+                  {Math.min(page * PAGE_SIZE, filteredItems.length)} of{" "}
+                  {filteredItems.length} customers
                 </span>
                 <div className="flex items-center gap-1.5 self-end sm:self-auto">
                   <button
@@ -489,7 +980,7 @@ function DecliningCustomersSection({
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     className="rounded-lg border border-border bg-bg px-2.5 py-1 font-medium transition hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    ← Prev
+                    Prev
                   </button>
                   <span className="px-2 font-medium muted-text">
                     {page} of {totalPages}
@@ -500,7 +991,7 @@ function DecliningCustomersSection({
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     className="rounded-lg border border-border bg-bg px-2.5 py-1 font-medium transition hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Next →
+                    Next
                   </button>
                 </div>
               </div>
@@ -935,9 +1426,10 @@ function DashboardOverviewPage() {
         />
       </div>
 
-      {/* Declining Customers Alert */}
+      {/* Customer Performance (Full Year YoY, Same Month YoY, Month vs Prev Month) */}
       <div data-tour="analytics-declining-customers">
         <DecliningCustomersSection
+          customerPerformance={analyticsData?.customerPerformance}
           decliningMap={decliningMap}
           comparisonMonths={comparisonMonths}
           selectedMonth={decliningMonth}
