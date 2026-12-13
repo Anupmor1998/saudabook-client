@@ -116,6 +116,19 @@ function getGroupByOptions(userType) {
   ];
 }
 
+function buildPartySelectOption(party) {
+  const firm = String(party?.firmName || "").trim();
+  const name = String(party?.name || "").trim();
+  const label = firm || name || "-";
+  const helperText =
+    firm && name && firm.toLowerCase() !== name.toLowerCase() ? name : "";
+  return {
+    value: party.id,
+    label,
+    helperText,
+  };
+}
+
 function ReportsPage() {
   const user = useAppSelector((state) => state.auth.user);
   const selectedFinancialYearStart =
@@ -698,12 +711,9 @@ function ReportsPage() {
             onChange={(nextValue) => updateFilter("customerId", nextValue)}
             options={[
               { value: "", label: "All" },
-              ...customers.map((item) => ({
-                value: item.id,
-                label: item.firmName || item.name,
-              })),
+              ...customers.map(buildPartySelectOption),
             ]}
-            placeholder="Select customer firm(s)"
+            placeholder="Search customer firm or name..."
           />
 
           <SearchableSelect
@@ -713,12 +723,9 @@ function ReportsPage() {
             onChange={(nextValue) => updateFilter("manufacturerId", nextValue)}
             options={[
               { value: "", label: "All" },
-              ...manufacturers.map((item) => ({
-                value: item.id,
-                label: item.firmName || item.name,
-              })),
+              ...manufacturers.map(buildPartySelectOption),
             ]}
-            placeholder="Select manufacturer firm(s)"
+            placeholder="Search manufacturer firm or name..."
           />
 
           <SearchableSelect
