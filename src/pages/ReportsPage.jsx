@@ -1,10 +1,11 @@
 import { format, parseISO, subMonths } from "date-fns";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import Modal from "../components/Modal";
-import ReportPdfPreviewModal from "../components/ReportPdfPreviewModal";
 import SearchableSelect from "../components/SearchableSelect";
+
+const ReportPdfPreviewModal = lazy(() => import("../components/ReportPdfPreviewModal"));
 import usePageTour from "../hooks/usePageTour";
 import {
   downloadReportFile,
@@ -1019,15 +1020,17 @@ function ReportsPage() {
       )}
 
       {previewPdfModalOpen && (
-        <ReportPdfPreviewModal
-          isOpen={previewPdfModalOpen}
-          onClose={handleClosePreviewModal}
-          pdfUrl={previewPdfData.url}
-          pdfBlob={previewPdfData.blob}
-          fileName={previewPdfData.filename}
-          reportParams={previewPdfData.params}
-          selectedParty={selectedParty}
-        />
+        <Suspense fallback={null}>
+          <ReportPdfPreviewModal
+            isOpen={previewPdfModalOpen}
+            onClose={handleClosePreviewModal}
+            pdfUrl={previewPdfData.url}
+            pdfBlob={previewPdfData.blob}
+            fileName={previewPdfData.filename}
+            reportParams={previewPdfData.params}
+            selectedParty={selectedParty}
+          />
+        </Suspense>
       )}
     </section>
   );

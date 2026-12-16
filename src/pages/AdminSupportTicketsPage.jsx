@@ -303,7 +303,11 @@ export default function AdminSupportTicketsPage() {
       }
     });
 
-    const interval = setInterval(fetchStats, 30000);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchStats();
+      }
+    }, 120000);
     return () => {
       clearInterval(interval);
       unsubscribeSse();

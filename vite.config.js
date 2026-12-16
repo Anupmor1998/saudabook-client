@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+          globIgnores: ["**/pdfjs-*.js", "**/pdf.worker*.mjs", "**/admin-*.js"],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [/\/api\/.*/i],
           runtimeCaching: [
@@ -63,6 +64,18 @@ export default defineConfig(({ mode }) => {
           manualChunks(id) {
             if (id.includes("pdfjs-dist")) {
               return "pdfjs";
+            }
+            if (id.includes("recharts") || id.includes("d3-")) {
+              return "charts";
+            }
+            if (id.includes("firebase")) {
+              return "firebase";
+            }
+            if (id.includes("posthog-js")) {
+              return "analytics-vendor";
+            }
+            if (id.includes("@tanstack/react-table")) {
+              return "table-vendor";
             }
           },
         },

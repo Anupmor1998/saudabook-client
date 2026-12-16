@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { ToastContainer } from "react-toastify";
 import AnalyticsTracker from "./components/AnalyticsTracker";
 import GlobalLoader from "./components/GlobalLoader";
 import PWAInstallPrompt from "./components/PWAInstallPrompt";
-import PushNotificationManager from "./components/PushNotificationManager";
 import { identifyUser, initAnalytics, resetUser } from "./lib/analytics";
+
+const PushNotificationManager = lazy(() => import("./components/PushNotificationManager"));
 import { decodeVoucherToken, setPendingVoucher } from "./lib/voucherHelper";
 import AppRoutes from "./routes/AppRoutes";
 import { useAppSelector } from "./store/hooks";
@@ -98,7 +99,11 @@ function App({ dark, onToggleTheme }) {
       <AnalyticsTracker />
       <GlobalLoader active={isGlobalLoading} />
       <PWAInstallPrompt />
-      <PushNotificationManager />
+      {user?.id ? (
+        <Suspense fallback={null}>
+          <PushNotificationManager />
+        </Suspense>
+      ) : null}
       <ToastContainer
         position="top-right"
         autoClose={3000}

@@ -47,8 +47,8 @@ function NotificationBell() {
 
   const fetchReminders = useCallback(async (force = false) => {
     const now = Date.now();
-    // Throttle duplicate fetches within 15 seconds unless explicitly forced
-    if (!force && now - lastFetchTimeRef.current < 15000) {
+    // Throttle duplicate fetches within 2 minutes unless explicitly forced
+    if (!force && now - lastFetchTimeRef.current < 120000) {
       return;
     }
 
@@ -81,34 +81,31 @@ function NotificationBell() {
   }, [fetchReminders]);
 
   // 2. Smart Event-Driven listeners:
-  // - Visibility Change: Only fetch when user switches back to active tab
-  // - Window Focus: Fetch when returning to browser window
+  // - Visibility Change: Fetch when user switches back to active tab (throttled)
   // - Online event: Re-sync when network reconnects
   useEffect(() => {
-    function handleVisibilityOrFocus() {
+    function handleVisibilityOrOnline() {
       if (document.visibilityState === "visible") {
         fetchReminders();
       }
     }
 
-    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
-    window.addEventListener("focus", handleVisibilityOrFocus);
-    window.addEventListener("online", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrOnline);
+    window.addEventListener("online", handleVisibilityOrOnline);
 
     return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
-      window.removeEventListener("focus", handleVisibilityOrFocus);
-      window.removeEventListener("online", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrOnline);
+      window.removeEventListener("online", handleVisibilityOrOnline);
     };
   }, [fetchReminders]);
 
-  // 3. Fallback idle interval: Every 3 minutes ONLY while the document is visible
+  // 3. Fallback idle interval: Every 5 minutes ONLY while the document is visible
   useEffect(() => {
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
         fetchReminders();
       }
-    }, 180000); // 3 minutes idle refresh
+    }, 300000); // 5 minutes idle refresh
 
     return () => clearInterval(interval);
   }, [fetchReminders]);

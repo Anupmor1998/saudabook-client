@@ -97,20 +97,11 @@ function HomePage() {
         target.getBoundingClientRect().top + window.scrollY - SCROLL_TOP_OFFSET
       );
       scrollToSection(target);
-      attempts += 1;
-
-      if (attempts >= maxAttempts) {
-        // Final corrective snap after layout settles (e.g., loader/content shift).
-        window.scrollTo({
-          top: targetY,
-          behavior: "auto",
-        });
-        window.clearInterval(timer);
-        const next = new URLSearchParams(searchParams);
-        next.delete("focus");
-        setSearchParams(next, { replace: true });
-        setPendingFocus("");
-      }
+      window.clearInterval(timer);
+      const next = new URLSearchParams(searchParams);
+      next.delete("focus");
+      setSearchParams(next, { replace: true });
+      setPendingFocus("");
     }, 120);
 
     return () => window.clearInterval(timer);

@@ -72,7 +72,11 @@ registerSW({
         checkForUpdate();
       }
     });
-    setInterval(checkForUpdate, 15 * 60 * 1000);
+    setInterval(() => {
+      if (document.visibilityState === "visible") {
+        checkForUpdate();
+      }
+    }, 15 * 60 * 1000);
   },
   onOfflineReady() {
     console.info("[PWA] Application ready for offline use.");

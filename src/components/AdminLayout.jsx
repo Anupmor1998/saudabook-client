@@ -165,16 +165,23 @@ function AdminLayout({ dark, onToggleTheme }) {
     }
     window.addEventListener("support-tickets-updated", handleLocalUpdate);
 
-    // 3. Tab visibility sync: refresh immediately when returning to tab
+    let lastStatsFetch = Date.now();
+
     function handleVisibilityChange() {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && Date.now() - lastStatsFetch >= 30000) {
+        lastStatsFetch = Date.now();
         loadSupportStats();
       }
     }
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    // 4. Background safety polling
-    const interval = setInterval(loadSupportStats, 30000);
+    // 4. Background safety polling (only when tab is visible)
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        lastStatsFetch = Date.now();
+        loadSupportStats();
+      }
+    }, 120000);
 
     return () => {
       cancelled = true;

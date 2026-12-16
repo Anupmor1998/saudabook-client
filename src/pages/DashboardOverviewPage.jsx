@@ -21,6 +21,7 @@ import { ADSENSE_CONFIG } from "../config/ads";
 import { useAppSelector } from "../store/hooks";
 import FeatureGateCard from "../components/FeatureGateCard";
 import usePageTour from "../hooks/usePageTour";
+import { getCurrentFinancialYearStart } from "../utils/financialYear";
 
 const ANALYTICS_FY_STORAGE_KEY = "ledger_analytics_financial_year";
 
@@ -1091,7 +1092,9 @@ function DashboardOverviewPage() {
   const [decliningMonth, setDecliningMonth] = useState("");
 
   const [selectedFinancialYearStart, setSelectedFinancialYearStart] = useState(
-    () => getStoredFinancialYearStart(),
+    () =>
+      getStoredFinancialYearStart() ||
+      String(user?.selectedFinancialYearStart || getCurrentFinancialYearStart()),
   );
 
   useEffect(() => {
@@ -1494,6 +1497,7 @@ function DashboardOverviewPage() {
                   name="Commission"
                   fill="#0f766e"
                   radius={[6, 6, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -1543,6 +1547,7 @@ function DashboardOverviewPage() {
                     stroke="#0f766e"
                     strokeWidth={3}
                     dot={false}
+                    isAnimationActive={false}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -1589,6 +1594,7 @@ function DashboardOverviewPage() {
                     name="LOT"
                     fill="#0ea5e9"
                     radius={[8, 8, 0, 0]}
+                    isAnimationActive={false}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -1655,6 +1661,7 @@ function DashboardOverviewPage() {
                     stroke="#8b5cf6"
                     fill="url(#yearlyOrdersFill)"
                     strokeWidth={3}
+                    isAnimationActive={false}
                   />
                 </AreaChart>
               </ResponsiveContainer>

@@ -381,13 +381,18 @@ function OrderFormCard({ refreshSignal = 0 }) {
       setStatus({ error: "" });
 
       try {
-        const [, , orders] = await Promise.all([loadPartyOptions(), loadQualityOptions(), getOrders()]);
+        const [, , orders] = await Promise.all([
+          loadPartyOptions(),
+          loadQualityOptions(),
+          getOrders({ page: 1, limit: 1, sortBy: "createdAt", sortOrder: "desc" }),
+        ]);
 
         if (!isMounted) {
           return;
         }
 
-        const lastOrder = (orders || [])[0];
+        const orderRows = Array.isArray(orders) ? orders : orders?.items || [];
+        const lastOrder = orderRows[0];
         if (lastOrder?.customer) {
           setSelectedCustomerId(lastOrder.customer.id);
           setValue("customerName", getPartyDisplayName(lastOrder.customer), { shouldValidate: true });
@@ -454,7 +459,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
       }
     }
     loadGroups();
-  }, [refreshSignal]);
+  }, []);
 
   useEffect(() => {
     async function loadRemarkTemplates() {
@@ -472,7 +477,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
       }
     }
     loadRemarkTemplates();
-  }, [refreshSignal]);
+  }, []);
 
   function handleCustomerNameInput(value) {
     setValue("customerName", value, { shouldValidate: true, shouldDirty: true });
@@ -789,14 +794,18 @@ function OrderFormCard({ refreshSignal = 0 }) {
         paymentDueOn: payload.paymentDueOn,
       });
 
-      const refreshedQualityOptions = await loadQualityOptions();
-
-      const refreshedMatch = findOptionByLabel(
-        refreshedQualityOptions || [],
-        finalQualityName
-      );
-      if (refreshedMatch) {
-        setSelectedQualityId(refreshedMatch.value);
+      const existingQualityMatch = findOptionByLabel(qualityOptions || [], finalQualityName);
+      if (existingQualityMatch) {
+        setSelectedQualityId(existingQualityMatch.value);
+      } else {
+        loadQualityOptions()
+          .then((refreshed) => {
+            const refreshedMatch = findOptionByLabel(refreshed || [], finalQualityName);
+            if (refreshedMatch) {
+              setSelectedQualityId(refreshedMatch.value);
+            }
+          })
+          .catch(() => {});
       }
 
       toast.success("Order created successfully");

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import useDebounce from "../hooks/useDebounce";
@@ -133,12 +133,26 @@ function PartyTableCard({
   const [groupSelections, setGroupSelections] = useState({});
   const [groupMergeSubmitting, setGroupMergeSubmitting] = useState(false);
 
+  const previousQueryKeyRef = useRef("");
+
   const loadData = useCallback(async () => {
+    const sort = sorting[0] || { id: "createdAt", desc: true };
+    const filterKey = `${debouncedSearch}|${searchField}`;
+    const targetPageIndex =
+      previousQueryKeyRef.current && previousQueryKeyRef.current !== filterKey
+        ? 0
+        : pageIndex;
+    if (targetPageIndex !== pageIndex) {
+      previousQueryKeyRef.current = filterKey;
+      setPageIndex(0);
+      return;
+    }
+    previousQueryKeyRef.current = filterKey;
+
     setLoading(true);
     try {
-      const sort = sorting[0] || { id: "createdAt", desc: true };
       const payload = await fetchFn({
-        page: pageIndex + 1,
+        page: targetPageIndex + 1,
         limit: pageSize,
         search: debouncedSearch,
         searchField,
@@ -157,10 +171,6 @@ function PartyTableCard({
       setLoading(false);
     }
   }, [debouncedSearch, entityLabel, fetchFn, pageIndex, pageSize, searchField, sorting]);
-
-  useEffect(() => {
-    setPageIndex(0);
-  }, [debouncedSearch, searchField]);
 
   useEffect(() => {
     loadData();
@@ -200,7 +210,7 @@ function PartyTableCard({
     return () => {
       cancelled = true;
     };
-  }, [duplicateGroupsFn, entityLabel, rows.length]);
+  }, [duplicateGroupsFn, entityLabel]);
 
   useEffect(() => {
     if (!mergeItem) {

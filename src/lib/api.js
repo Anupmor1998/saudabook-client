@@ -13,12 +13,76 @@ function normalizeListParams(params = {}) {
   return normalized;
 }
 
+const MASTER_CACHE_TTL_MS = 45 * 1000;
+const masterResponseCache = new Map();
+const masterInflightRequests = new Map();
+
+function buildCacheKey(namespace, path, params = {}) {
+  const tokenTail = String(getAuthTokenFromCookie() || "").slice(-16) || "anon";
+  const sortedEntries = Object.entries(params).sort(([a], [b]) => a.localeCompare(b));
+  return `${namespace}|${tokenTail}|${path}|${JSON.stringify(sortedEntries)}`;
+}
+
+export function invalidateMasterCache(...namespaces) {
+  if (!namespaces.length) {
+    masterResponseCache.clear();
+    masterInflightRequests.clear();
+    return;
+  }
+  const prefixes = namespaces.map((ns) => `${ns}|`);
+  for (const key of masterResponseCache.keys()) {
+    if (prefixes.some((p) => key.startsWith(p))) {
+      masterResponseCache.delete(key);
+    }
+  }
+  for (const key of masterInflightRequests.keys()) {
+    if (prefixes.some((p) => key.startsWith(p))) {
+      masterInflightRequests.delete(key);
+    }
+  }
+}
+
+async function cachedGet(namespace, path, params = {}, ttlMs = MASTER_CACHE_TTL_MS) {
+  const normalized = normalizeListParams(params);
+  // Only cache unpaginated master/dropdown fetches; paginated table queries always fetch live
+  const useCache = normalized.page === undefined && normalized.limit === undefined && ttlMs > 0;
+  const key = buildCacheKey(namespace, path, normalized);
+
+  if (useCache) {
+    const cached = masterResponseCache.get(key);
+    if (cached && Date.now() - cached.ts < ttlMs) {
+      return cached.data;
+    }
+  }
+
+  if (masterInflightRequests.has(key)) {
+    return masterInflightRequests.get(key);
+  }
+
+  const req = axiosClient
+    .get(path, { params: normalized })
+    .then((response) => {
+      if (useCache) {
+        masterResponseCache.set(key, { data: response.data, ts: Date.now() });
+      }
+      return response.data;
+    })
+    .finally(() => {
+      masterInflightRequests.delete(key);
+    });
+
+  masterInflightRequests.set(key, req);
+  return req;
+}
+
 export async function signup(data) {
+  invalidateMasterCache();
   const response = await axiosClient.post("/auth/signup", data);
   return response.data;
 }
 
 export async function login(data) {
+  invalidateMasterCache();
   const response = await axiosClient.post("/auth/login", data);
   return response.data;
 }
@@ -49,11 +113,12 @@ export async function getAnalytics(params = {}) {
 
 export async function createParty(data) {
   const { userType, ...payload } = data;
-  const endpoint =
-    userType === "manufacturer" ? "/manufacturers" : "/customers";
+  const isManufacturer = userType === "manufacturer";
+  const endpoint = isManufacturer ? "/manufacturers" : "/customers";
   const response = await axiosClient.post(endpoint, payload);
+  invalidateMasterCache(isManufacturer ? "manufacturers" : "customers");
   trackEvent("party_created", {
-    partyType: userType === "manufacturer" ? "MANUFACTURER" : "CUSTOMER",
+    partyType: isManufacturer ? "MANUFACTURER" : "CUSTOMER",
     hasFirmName: Boolean(payload.firmName?.trim()),
     commissionBase: payload.commissionBase || "LOT",
   });
@@ -72,19 +137,17 @@ export async function checkPartyDuplicates(data) {
 
 export async function resolvePartyDuplicates(data) {
   const { userType, ...payload } = data;
-  const endpoint =
-    userType === "manufacturer"
-      ? "/manufacturers/resolve-duplicates"
-      : "/customers/resolve-duplicates";
+  const isManufacturer = userType === "manufacturer";
+  const endpoint = isManufacturer
+    ? "/manufacturers/resolve-duplicates"
+    : "/customers/resolve-duplicates";
   const response = await axiosClient.post(endpoint, payload);
+  invalidateMasterCache(isManufacturer ? "manufacturers" : "customers");
   return response.data;
 }
 
 export async function getCustomers(params = {}) {
-  const response = await axiosClient.get("/customers", {
-    params: normalizeListParams(params),
-  });
-  return response.data;
+  return cachedGet("customers", "/customers", params);
 }
 
 export async function getCustomerDuplicateGroups() {
@@ -94,6 +157,7 @@ export async function getCustomerDuplicateGroups() {
 
 export async function updateCustomer(id, data) {
   const response = await axiosClient.put(`/customers/${id}`, data);
+  invalidateMasterCache("customers");
   return response.data;
 }
 
@@ -106,11 +170,13 @@ export async function previewCustomerCommissionRecalculation(id) {
 
 export async function deleteCustomer(id) {
   const response = await axiosClient.delete(`/customers/${id}`);
+  invalidateMasterCache("customers");
   return response.data;
 }
 
 export async function mergeCustomer(id, data) {
   const response = await axiosClient.post(`/customers/${id}/merge`, data);
+  invalidateMasterCache("customers");
   return response.data;
 }
 
@@ -122,10 +188,7 @@ export async function previewMergeCustomer(id, targetId) {
 }
 
 export async function getManufacturers(params = {}) {
-  const response = await axiosClient.get("/manufacturers", {
-    params: normalizeListParams(params),
-  });
-  return response.data;
+  return cachedGet("manufacturers", "/manufacturers", params);
 }
 
 export async function getManufacturerDuplicateGroups() {
@@ -135,6 +198,7 @@ export async function getManufacturerDuplicateGroups() {
 
 export async function updateManufacturer(id, data) {
   const response = await axiosClient.put(`/manufacturers/${id}`, data);
+  invalidateMasterCache("manufacturers");
   return response.data;
 }
 
@@ -147,11 +211,13 @@ export async function previewManufacturerCommissionRecalculation(id) {
 
 export async function deleteManufacturer(id) {
   const response = await axiosClient.delete(`/manufacturers/${id}`);
+  invalidateMasterCache("manufacturers");
   return response.data;
 }
 
 export async function mergeManufacturer(id, data) {
   const response = await axiosClient.post(`/manufacturers/${id}/merge`, data);
+  invalidateMasterCache("manufacturers");
   return response.data;
 }
 
@@ -163,34 +229,36 @@ export async function previewMergeManufacturer(id, targetId) {
 }
 
 export async function getQualities(params = {}) {
-  const response = await axiosClient.get("/qualities", {
-    params: normalizeListParams(params),
-  });
-  return response.data;
+  return cachedGet("qualities", "/qualities", params);
 }
 
 export async function archiveQuality(id) {
   const response = await axiosClient.post(`/qualities/${id}/archive`);
+  invalidateMasterCache("qualities");
   return response.data;
 }
 
 export async function restoreQuality(id) {
   const response = await axiosClient.post(`/qualities/${id}/restore`);
+  invalidateMasterCache("qualities");
   return response.data;
 }
 
 export async function createQuality(data) {
   const response = await axiosClient.post("/qualities", data);
+  invalidateMasterCache("qualities");
   return response.data;
 }
 
 export async function updateQuality(id, data) {
   const response = await axiosClient.put(`/qualities/${id}`, data);
+  invalidateMasterCache("qualities");
   return response.data;
 }
 
 export async function deleteQuality(id) {
   const response = await axiosClient.delete(`/qualities/${id}`);
+  invalidateMasterCache("qualities");
   return response.data;
 }
 
@@ -349,56 +417,61 @@ export async function undoYearTransferBatch(id) {
   const response = await axiosClient.post(
     `/users/me/year-transfer/batches/${id}/undo`,
   );
+  invalidateMasterCache();
   return response.data;
 }
 
 export async function executeYearTransfer(data) {
   const response = await axiosClient.post("/users/me/year-transfer", data);
+  invalidateMasterCache();
   return response.data;
 }
 
 export async function getMyRemarkTemplates() {
-  const response = await axiosClient.get("/users/me/remark-templates");
-  return response.data;
+  return cachedGet("remarkTemplates", "/users/me/remark-templates");
 }
 
 export async function createMyRemarkTemplate(data) {
   const response = await axiosClient.post("/users/me/remark-templates", data);
+  invalidateMasterCache("remarkTemplates");
   return response.data;
 }
 
 export async function deleteMyRemarkTemplate(id) {
   const response = await axiosClient.delete(`/users/me/remark-templates/${id}`);
+  invalidateMasterCache("remarkTemplates");
   return response.data;
 }
 
 export async function getMyProfile() {
-  const response = await axiosClient.get("/users/me");
-  return response.data;
+  return cachedGet("profile", "/users/me", {}, 15000);
 }
 
 export async function updateMyProfile(data) {
   const response = await axiosClient.put("/users/me", data);
+  invalidateMasterCache("profile");
   return response.data;
 }
 
 export async function deleteMyAccount(data) {
   const response = await axiosClient.delete("/users/me", { data });
+  invalidateMasterCache();
   return response.data;
 }
 
 export async function updateMyPreferences(data) {
   const response = await axiosClient.put("/users/me/preferences", data);
+  invalidateMasterCache("profile");
   return response.data;
 }
 
 export async function getMyWhatsAppGroups() {
-  const response = await axiosClient.get("/users/me/whatsapp-groups");
-  return response.data;
+  return cachedGet("whatsappGroups", "/users/me/whatsapp-groups");
 }
 
 export async function createMyWhatsAppGroup(data) {
   const response = await axiosClient.post("/users/me/whatsapp-groups", data);
+  invalidateMasterCache("whatsappGroups");
   return response.data;
 }
 
@@ -407,11 +480,13 @@ export async function updateMyWhatsAppGroup(id, data) {
     `/users/me/whatsapp-groups/${id}`,
     data,
   );
+  invalidateMasterCache("whatsappGroups");
   return response.data;
 }
 
 export async function deleteMyWhatsAppGroup(id) {
   const response = await axiosClient.delete(`/users/me/whatsapp-groups/${id}`);
+  invalidateMasterCache("whatsappGroups");
   return response.data;
 }
 
@@ -447,6 +522,7 @@ export async function downloadReportFile(
   const response = await axiosClient.get(`/reports/${path}`, {
     params: normalizeListParams(params),
     responseType: "blob",
+    timeout: 60000,
   });
 
   const disposition = response.headers?.["content-disposition"];
@@ -483,6 +559,7 @@ export async function fetchReportPdfBlob(
       disposition: "inline",
     },
     responseType: "blob",
+    timeout: 60000,
   });
 
   const disposition = response.headers?.["content-disposition"];

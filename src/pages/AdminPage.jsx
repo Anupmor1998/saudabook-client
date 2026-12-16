@@ -535,7 +535,14 @@ function AdminPage() {
     }
   }, [collections, collectionsLoading, navigate, selectedCollection]);
 
+  const [syncedCollectionKey, setSyncedCollectionKey] = useState("");
+
   useEffect(() => {
+    if (!collectionKey) return;
+    if (syncedCollectionKey === collectionKey) {
+      return;
+    }
+
     const nextSortField =
       selectedCollection?.sortableFields?.[0] || selectedCollection?.previewFields?.[0]?.value || "createdAt";
 
@@ -546,13 +553,14 @@ function AdminPage() {
     setSelectedRecord(null);
     setDeleteTarget(null);
     setDeleteConfirmText("");
-  }, [collectionKey, selectedCollection]);
+    setSyncedCollectionKey(collectionKey);
+  }, [collectionKey, selectedCollection, syncedCollectionKey]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadRecords() {
-      if (!collectionKey) {
+      if (!collectionKey || syncedCollectionKey !== collectionKey) {
         return;
       }
 

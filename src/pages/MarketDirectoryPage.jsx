@@ -4,6 +4,7 @@ import Modal from "../components/Modal";
 import SearchableSelect from "../components/SearchableSelect";
 import AdBanner from "../components/AdBanner";
 import { ADSENSE_CONFIG } from "../config/ads";
+import useDebounce from "../hooks/useDebounce";
 import { useAppSelector } from "../store/hooks";
 import FeatureGateCard from "../components/FeatureGateCard";
 import usePageTour from "../hooks/usePageTour";
@@ -137,6 +138,8 @@ function MarketDirectoryPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const debouncedPartySearch = useDebounce(searchInput.trim(), 350);
+
   // Fetch market directory data
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -144,7 +147,7 @@ function MarketDirectoryPage() {
       const res = await getMarketDirectory({
         partyType,
         qualitySearch: debouncedQualitySearch || undefined,
-        search: searchInput.trim() || undefined,
+        search: debouncedPartySearch || undefined,
       });
       setData(res);
     } catch (error) {
@@ -154,7 +157,7 @@ function MarketDirectoryPage() {
     } finally {
       setLoading(false);
     }
-  }, [partyType, debouncedQualitySearch, searchInput]);
+  }, [partyType, debouncedQualitySearch, debouncedPartySearch]);
 
   useEffect(() => {
     fetchData();

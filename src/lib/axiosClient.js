@@ -7,6 +7,7 @@ const apiBaseUrl = process.env.API_BASE_URL || "http://localhost:8000/api";
 
 const axiosClient = axios.create({
   baseURL: apiBaseUrl,
+  timeout: 25000,
   headers: {
     "Content-Type": "application/json",
   },
