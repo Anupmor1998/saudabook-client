@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import SeasonalLogo from "../components/SeasonalLogo";
+import { IS_CHRISTMAS_THEME } from "../config/seasonalTheme";
 
 function LandingPage({ dark, onToggleTheme }) {
   const [openFaq, setOpenFaq] = useState(null);
@@ -42,16 +44,7 @@ function LandingPage({ dark, onToggleTheme }) {
             onClick={() => setMobileMenuOpen(false)}
             className="flex items-center shrink-0"
           >
-            <img
-              src="/logo.png"
-              alt="Sauda Book"
-              className="h-8 sm:h-9 w-auto object-contain dark:hidden"
-            />
-            <img
-              src="/logo-dark.png"
-              alt="Sauda Book"
-              className="h-8 sm:h-9 w-auto object-contain hidden dark:block"
-            />
+            <SeasonalLogo heightClass="h-8 sm:h-9" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium muted-text">
@@ -231,6 +224,27 @@ function LandingPage({ dark, onToggleTheme }) {
       <main className="flex-1">
         {/* Hero Section */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-20 pb-16 text-center">
+          {IS_CHRISTMAS_THEME ? (
+            <div className="mb-3 flex justify-center">
+              <span className="inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-gradient-to-r from-emerald-500/10 to-red-500/10 px-3.5 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                >
+                  <polygon points="12 2 6 10 10 10 5 17 19 17 14 10 18 10 12 2" />
+                  <line x1="12" y1="17" x2="12" y2="22" />
+                  <line x1="9" y1="22" x2="15" y2="22" />
+                </svg>
+                <span>Merry Christmas &amp; Happy Holidays from Sauda Book</span>
+              </span>
+            </div>
+          ) : null}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--color-accent-soft)] border border-[var(--color-accent)]/20 text-[var(--color-accent)] text-xs font-semibold mb-6">
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />

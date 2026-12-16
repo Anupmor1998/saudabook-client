@@ -4,8 +4,10 @@ import { ADSENSE_CONFIG } from "../config/ads";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { logout } from "../store/slices/authSlice";
 import AdBanner from "./AdBanner";
+import ChristmasGreetingBanner from "./ChristmasGreetingBanner";
 import { ExistingUserReminders } from "./ExistingUserReminders";
 import NotificationBell from "./NotificationBell";
+import SeasonalLogo from "./SeasonalLogo";
 import ShareAppModal from "./ShareAppModal";
 import SubscriptionReminderBanner from "./SubscriptionReminderBanner";
 import ThemeToggle from "./ThemeToggle";
@@ -279,16 +281,7 @@ function DashboardLayout({ dark, onToggleTheme }) {
         <aside className="hidden w-64 shrink-0 md:block">
           <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-4 shadow-lg">
             <div className="mb-3 flex items-center border-b border-border pb-3">
-              <img
-                src="/logo.png"
-                alt="Sauda Book"
-                className="h-8 w-auto object-contain dark:hidden"
-              />
-              <img
-                src="/logo-dark.png"
-                alt="Sauda Book"
-                className="h-8 w-auto object-contain hidden dark:block"
-              />
+              <SeasonalLogo heightClass="h-8" />
             </div>
 
             <nav className="flex flex-col gap-3" data-tour="sidebar-nav">
@@ -351,16 +344,7 @@ function DashboardLayout({ dark, onToggleTheme }) {
           <header className="sticky top-0 z-30 rounded-xl border border-border bg-surface/90 px-4 py-3 backdrop-blur md:px-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center">
-                <img
-                  src="/logo.png"
-                  alt="Sauda Book"
-                  className="h-7 w-auto object-contain dark:hidden sm:h-8"
-                />
-                <img
-                  src="/logo-dark.png"
-                  alt="Sauda Book"
-                  className="h-7 w-auto object-contain hidden dark:block sm:h-8"
-                />
+                <SeasonalLogo heightClass="h-7 sm:h-8" />
               </div>
 
               <div className="flex items-center gap-2 sm:gap-3">
@@ -455,6 +439,7 @@ function DashboardLayout({ dark, onToggleTheme }) {
           </header>
 
           <main className="mt-4 min-w-0 overflow-x-hidden">
+            <ChristmasGreetingBanner />
             <ExistingUserReminders />
             <SubscriptionReminderBanner />
             <VoucherRedemptionModal />
@@ -477,16 +462,7 @@ function DashboardLayout({ dark, onToggleTheme }) {
       >
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div className="flex items-center">
-            <img
-              src="/logo.png"
-              alt="Sauda Book"
-              className="h-7 w-auto object-contain dark:hidden"
-            />
-            <img
-              src="/logo-dark.png"
-              alt="Sauda Book"
-              className="h-7 w-auto object-contain hidden dark:block"
-            />
+            <SeasonalLogo heightClass="h-7" />
           </div>
           <button
             type="button"

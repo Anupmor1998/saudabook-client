@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect } from "react";
 import { ToastContainer } from "react-toastify";
 import AnalyticsTracker from "./components/AnalyticsTracker";
+import ChristmasAtmosphere from "./components/ChristmasAtmosphere";
 import GlobalLoader from "./components/GlobalLoader";
 import PWAInstallPrompt from "./components/PWAInstallPrompt";
+import { IS_CHRISTMAS_THEME } from "./config/seasonalTheme";
 import { identifyUser, initAnalytics, resetUser } from "./lib/analytics";
 
 const PushNotificationManager = lazy(() => import("./components/PushNotificationManager"));
@@ -15,6 +17,15 @@ function App({ dark, onToggleTheme }) {
     (state) => state.ui.pendingRequests > 0,
   );
   const user = useAppSelector((state) => state.auth.user);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle(
+        "theme-christmas",
+        IS_CHRISTMAS_THEME,
+      );
+    }
+  }, []);
 
   useEffect(() => {
     initAnalytics();
@@ -96,6 +107,7 @@ function App({ dark, onToggleTheme }) {
 
   return (
     <>
+      <ChristmasAtmosphere />
       <AnalyticsTracker />
       <GlobalLoader active={isGlobalLoading} />
       <PWAInstallPrompt />

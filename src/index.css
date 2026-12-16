@@ -194,3 +194,69 @@ body {
     color: var(--color-muted);
   }
 }
+
+/* Seasonal Theme: Christmas (controlled via SEASONAL_THEME=christmas) */
+:root.theme-christmas {
+  --color-accent: #15803d;
+  --color-accent-soft: #dcfce7;
+}
+
+.dark.theme-christmas {
+  --color-accent: #22c55e;
+  --color-accent-soft: #103824;
+}
+
+.theme-christmas .app-shell {
+  background-image:
+    radial-gradient(
+      circle at 12% 8%,
+      rgba(22, 163, 74, 0.14),
+      transparent 36%
+    ),
+    radial-gradient(
+      circle at 88% 12%,
+      rgba(220, 38, 38, 0.10),
+      transparent 32%
+    ),
+    radial-gradient(
+      circle at 85% 88%,
+      rgba(245, 158, 11, 0.09),
+      transparent 34%
+    );
+}
+
+.christmas-garland-bar {
+  background: linear-gradient(90deg, #15803d 0%, #dc2626 50%, #d97706 100%);
+}
+
+@keyframes christmas-snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(18px, 50vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(-12px, 110vh, 0) rotate(360deg);
+  }
+}
+
+.christmas-snowflake {
+  position: absolute;
+  top: -10vh;
+  color: color-mix(in srgb, var(--color-accent) 45%, #94a3b8 55%);
+  animation-name: christmas-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.dark .christmas-snowflake {
+  color: rgba(248, 250, 252, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow-layer {
+    display: none;
+  }
+}

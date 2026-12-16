@@ -7,6 +7,7 @@ import {
 } from "../lib/api";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { logout } from "../store/slices/authSlice";
+import SeasonalLogo from "./SeasonalLogo";
 import ThemeToggle from "./ThemeToggle";
 
 function isFullyReadOnlyCollection(collection) {
@@ -252,16 +253,7 @@ function AdminLayout({ dark, onToggleTheme }) {
           <div className="sticky top-4 flex h-[calc(100vh-2rem)] flex-col rounded-2xl border border-border bg-surface p-4 shadow-lg overflow-hidden">
             <div className="shrink-0 mb-4 flex items-center border-b border-border pb-3">
               <div>
-                <img
-                  src="/logo.png"
-                  alt="Sauda Book"
-                  className="h-7 w-auto object-contain dark:hidden"
-                />
-                <img
-                  src="/logo-dark.png"
-                  alt="Sauda Book"
-                  className="h-7 w-auto object-contain hidden dark:block"
-                />
+                <SeasonalLogo heightClass="h-7" />
                 <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider muted-text">
                   Admin Console
                 </span>
@@ -376,16 +368,7 @@ function AdminLayout({ dark, onToggleTheme }) {
           <header className="sticky top-0 z-30 rounded-xl border border-border bg-surface/90 px-4 py-3 backdrop-blur md:px-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <img
-                  src="/logo.png"
-                  alt="Sauda Book"
-                  className="h-7 w-auto object-contain dark:hidden sm:h-8"
-                />
-                <img
-                  src="/logo-dark.png"
-                  alt="Sauda Book"
-                  className="h-7 w-auto object-contain hidden dark:block sm:h-8"
-                />
+                <SeasonalLogo heightClass="h-7 sm:h-8" />
                 <span className="ml-2 hidden rounded-md bg-accent/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent sm:inline-block">
                   Admin
                 </span>
