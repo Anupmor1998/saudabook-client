@@ -679,6 +679,35 @@ function OrdersPage() {
       filters.to
   );
 
+  const editQualityOptions = useMemo(() => {
+    const options = [];
+    const seen = new Set();
+
+    qualities.forEach((quality) => {
+      const name = String(quality?.name || "").trim();
+      if (!name || quality?.isActive === false || seen.has(name)) {
+        return;
+      }
+      seen.add(name);
+      options.push({
+        value: name,
+        label: name,
+      });
+    });
+
+    const currentQualityName = String(form.qualityName || "").trim();
+    if (currentQualityName && !seen.has(currentQualityName)) {
+      seen.add(currentQualityName);
+      options.push({
+        value: currentQualityName,
+        label: currentQualityName,
+        helperText: "Archived",
+      });
+    }
+
+    return sortOptionsByLabel(options);
+  }, [qualities, form.qualityName]);
+
   const editCommissionPreview = useMemo(() => {
     const rate = Number(form.rate || 0);
     const quantity = Number(form.quantity || 0);
@@ -1191,14 +1220,17 @@ function OrdersPage() {
             />
 
             <div className="grid gap-3 sm:grid-cols-5">
-              <label className="block sm:col-span-3">
-                <span className="mb-1 block text-sm muted-text">Quality</span>
-                <input
-                  className="form-input"
-                  value={form.qualityName}
-                  onChange={(event) => setForm((prev) => ({ ...prev, qualityName: event.target.value }))}
-                />
-              </label>
+              <SearchableSelect
+                label="Quality"
+                value={form.qualityName}
+                onChange={(nextValue) => setForm((prev) => ({ ...prev, qualityName: nextValue }))}
+                options={[
+                  { value: "", label: "Select quality" },
+                  ...editQualityOptions,
+                ]}
+                placeholder="Select quality"
+                className="sm:col-span-3"
+              />
 
               <label className="block sm:col-span-2">
                 <span className="mb-1 block text-sm muted-text">Quantity</span>
