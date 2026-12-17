@@ -103,46 +103,66 @@ function ChristmasGreetingBanner() {
   }
 
   return (
-    <div className="christmas-banner mb-4 relative overflow-hidden rounded-xl border border-amber-400/50 bg-gradient-to-r from-emerald-800 via-red-700 to-amber-700 text-white shadow-md">
+    <div className="christmas-banner mb-4 relative overflow-hidden rounded-2xl border border-amber-300/60 bg-gradient-to-r from-emerald-900 via-red-800 to-amber-800 text-white shadow-lg shadow-red-950/15">
       <div className="christmas-garland-bar absolute inset-x-0 top-0 h-[3px]" />
 
-      {/* Twinkling string lights */}
+      {/* Glossy diagonal shimmer sweep */}
       <div
-        className="pointer-events-none flex items-center justify-around px-4 pt-1.5 opacity-90"
+        className="christmas-gloss-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/15 to-transparent"
+        aria-hidden="true"
+      />
+
+      {/* Curved string-light garland */}
+      <svg
+        viewBox="0 0 1200 22"
+        preserveAspectRatio="none"
+        className="pointer-events-none block h-4 w-full opacity-95"
         aria-hidden="true"
       >
-        {Array.from({ length: 18 }).map((_, idx) => {
+        <path
+          d="M0 3 Q 150 18 300 4 T 600 4 T 900 4 T 1200 4"
+          fill="none"
+          stroke="rgba(255,255,255,0.28)"
+          strokeWidth="1.5"
+        />
+        {Array.from({ length: 16 }).map((_, idx) => {
+          const x = 40 + idx * 75;
+          const y = idx % 2 === 0 ? 11 : 7;
           const color = BULB_COLORS[idx % BULB_COLORS.length];
           return (
-            <span
-              key={idx}
-              className="christmas-bulb h-1.5 w-1.5 rounded-full"
-              style={{
-                backgroundColor: color,
-                boxShadow: `0 0 6px ${color}`,
-                animationDelay: `${(idx % 4) * 0.35}s`,
-              }}
-            />
+            <g key={idx}>
+              <circle
+                cx={x}
+                cy={y}
+                r="4.2"
+                fill={color}
+                className="christmas-bulb"
+                style={{
+                  animationDelay: `${(idx % 4) * 0.35}s`,
+                  filter: `drop-shadow(0 0 4px ${color})`,
+                }}
+              />
+            </g>
           );
         })}
-      </div>
+      </svg>
 
-      <div className="flex items-center gap-2.5 px-3 py-2">
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-100 backdrop-blur-sm">
+      <div className="relative flex items-center gap-2.5 px-3 pb-2.5 pt-0.5">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-200/40 bg-black/25 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-200 shadow-inner backdrop-blur-sm">
           <FestiveIcon type="tree" />
           <span className="hidden sm:inline">Season&apos;s Greetings</span>
         </span>
 
-        {/* Smooth infinite marquee */}
-        <div className="relative flex-1 overflow-hidden">
-          <div className="christmas-marquee-track items-center gap-8 text-xs sm:text-sm font-semibold tracking-wide">
+        {/* Smooth infinite marquee with soft edge fade */}
+        <div className="christmas-marquee-mask relative flex-1 overflow-hidden">
+          <div className="christmas-marquee-track items-center gap-8 text-xs sm:text-sm font-semibold tracking-wide drop-shadow-sm">
             {[0, 1].map((dupIndex) => (
               <div key={dupIndex} className="flex shrink-0 items-center gap-8 pr-8">
                 {MARQUEE_ITEMS.map((item) => (
                   <span key={`${dupIndex}-${item.id}`} className="inline-flex items-center gap-2 whitespace-nowrap">
                     <FestiveIcon type={item.icon} />
                     <span>{item.text}</span>
-                    <span className="ml-2 h-1.5 w-1.5 rounded-full bg-amber-300/80" aria-hidden="true" />
+                    <span className="ml-2 h-1.5 w-1.5 rounded-full bg-amber-300/90 shadow-[0_0_6px_#fde047]" aria-hidden="true" />
                   </span>
                 ))}
               </div>
