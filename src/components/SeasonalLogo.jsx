@@ -9,36 +9,32 @@ function SeasonalLogo({
     <span className={`relative inline-flex items-center shrink-0 ${className}`.trim()}>
       {IS_CHRISTMAS_THEME ? (
         <svg
-          viewBox="0 0 64 26"
-          className="pointer-events-none absolute -top-[24%] left-[65%] z-10 w-[30%] h-auto -rotate-3 drop-shadow-sm"
+          viewBox="0 0 36 28"
+          className="pointer-events-none absolute -top-2.5 -left-2 z-10 h-5 w-6 -rotate-12 drop-shadow-sm"
           aria-hidden="true"
         >
-          {/* Decorative Santa Cap fitted to rest on top of "Book" */}
+          {/* Decorative Santa Cap */}
           <path
-            d="M8 19 C14 5, 36 1, 56 11 C49 12, 47 16, 47 19 Z"
+            d="M5 20 C7 10, 17 4, 29 9 C24 12, 22 16, 22 20 Z"
             fill="#dc2626"
             stroke="#991b1b"
-            strokeWidth="1.5"
+            strokeWidth="1.4"
             strokeLinejoin="round"
           />
-          <path
-            d="M6 18 Q27 21 48 18"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="5.5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M6 18 Q27 21 48 18"
-            fill="none"
+          <rect
+            x="3"
+            y="18.5"
+            width="21"
+            height="5"
+            rx="2.5"
+            fill="#ffffff"
             stroke="#e2e8f0"
-            strokeWidth="1.1"
-            strokeLinecap="round"
+            strokeWidth="1.2"
           />
           <circle
-            cx="57"
-            cy="12"
-            r="3.8"
+            cx="30"
+            cy="10"
+            r="3"
             fill="#ffffff"
             stroke="#e2e8f0"
             strokeWidth="1.2"
