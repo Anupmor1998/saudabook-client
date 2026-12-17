@@ -1,18 +1,21 @@
 import { IS_CHRISTMAS_THEME } from "../config/seasonalTheme";
 
 const SNOWFLAKES = [
-  { id: 1, left: "4%", size: 12, duration: "13s", delay: "-2s", opacity: 0.35 },
-  { id: 2, left: "11%", size: 16, duration: "16s", delay: "-9s", opacity: 0.25 },
-  { id: 3, left: "19%", size: 10, duration: "12s", delay: "-5s", opacity: 0.4 },
-  { id: 4, left: "27%", size: 14, duration: "18s", delay: "-11s", opacity: 0.28 },
-  { id: 5, left: "36%", size: 11, duration: "14s", delay: "-4s", opacity: 0.32 },
-  { id: 6, left: "45%", size: 15, duration: "17s", delay: "-13s", opacity: 0.24 },
-  { id: 7, left: "54%", size: 10, duration: "11.5s", delay: "-1s", opacity: 0.38 },
-  { id: 8, left: "63%", size: 14, duration: "15.5s", delay: "-7s", opacity: 0.3 },
-  { id: 9, left: "72%", size: 12, duration: "13.5s", delay: "-10s", opacity: 0.34 },
-  { id: 10, left: "81%", size: 16, duration: "19s", delay: "-6s", opacity: 0.26 },
-  { id: 11, left: "89%", size: 11, duration: "12.5s", delay: "-3s", opacity: 0.36 },
-  { id: 12, left: "95%", size: 13, duration: "16.5s", delay: "-8s", opacity: 0.28 },
+  { id: 1, left: "3%", size: 14, duration: "12s", delay: "-2s", opacity: 0.55 },
+  { id: 2, left: "9%", size: 18, duration: "15s", delay: "-9s", opacity: 0.42 },
+  { id: 3, left: "15%", size: 12, duration: "11s", delay: "-5s", opacity: 0.6 },
+  { id: 4, left: "21%", size: 16, duration: "17s", delay: "-11s", opacity: 0.46 },
+  { id: 5, left: "28%", size: 13, duration: "13s", delay: "-4s", opacity: 0.52 },
+  { id: 6, left: "35%", size: 19, duration: "16s", delay: "-13s", opacity: 0.4 },
+  { id: 7, left: "42%", size: 12, duration: "11.5s", delay: "-1s", opacity: 0.58 },
+  { id: 8, left: "49%", size: 16, duration: "14.5s", delay: "-7s", opacity: 0.48 },
+  { id: 9, left: "56%", size: 14, duration: "13.5s", delay: "-10s", opacity: 0.54 },
+  { id: 10, left: "63%", size: 18, duration: "18s", delay: "-6s", opacity: 0.44 },
+  { id: 11, left: "70%", size: 12, duration: "12.5s", delay: "-3s", opacity: 0.56 },
+  { id: 12, left: "77%", size: 15, duration: "15.5s", delay: "-8s", opacity: 0.48 },
+  { id: 13, left: "84%", size: 17, duration: "14s", delay: "-12s", opacity: 0.45 },
+  { id: 14, left: "90%", size: 13, duration: "11.5s", delay: "-4.5s", opacity: 0.56 },
+  { id: 15, left: "96%", size: 16, duration: "16.5s", delay: "-9.5s", opacity: 0.46 },
 ];
 
 function ChristmasAtmosphere() {
