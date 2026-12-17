@@ -10,7 +10,7 @@ function SeasonalLogo({
       {IS_CHRISTMAS_THEME ? (
         <svg
           viewBox="0 0 36 28"
-          className="pointer-events-none absolute -top-1.5 left-[62%] z-10 h-5 w-6 -rotate-12 drop-shadow-sm"
+          className="pointer-events-none absolute -top-[28%] left-[65%] z-10 w-[28%] h-auto -rotate-6 drop-shadow-sm"
           aria-hidden="true"
         >
           {/* Decorative Santa Cap */}
