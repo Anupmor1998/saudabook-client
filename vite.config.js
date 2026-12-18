@@ -4,10 +4,22 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  const buildId = String(Date.now());
 
   return {
     plugins: [
       react(),
+      {
+        name: "emit-version-json",
+        apply: "build",
+        generateBundle() {
+          this.emitFile({
+            type: "asset",
+            fileName: "version.json",
+            source: JSON.stringify({ buildId }),
+          });
+        },
+      },
       VitePWA({
         registerType: "autoUpdate",
         manifest: {
@@ -34,17 +46,15 @@ export default defineConfig(({ mode }) => {
         workbox: {
           importScripts: ["/firebase-messaging-sw.js"],
           cleanupOutdatedCaches: true,
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-          globIgnores: ["**/pdfjs-*.js", "**/pdf.worker*.mjs", "**/admin-*.js"],
-          navigateFallback: "/index.html",
-          navigateFallbackDenylist: [/\/api\/.*/i],
+          skipWaiting: true,
+          clientsClaim: true,
+          // Never precache or intercept HTML/JS/CSS so mobile & tablet PWAs always load the latest deployment
+          globPatterns: ["**/*.{ico,png,svg}"],
+          navigateFallback: null,
           runtimeCaching: [
             {
               urlPattern: ({ request }) =>
-                request.destination === "image" ||
-                request.destination === "font" ||
-                request.destination === "style",
+                request.destination === "image" || request.destination === "font",
               handler: "StaleWhileRevalidate",
               options: {
                 cacheName: "assets-cache",
@@ -82,6 +92,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
       "process.env.API_BASE_URL": JSON.stringify(
         env.API_BASE_URL || "http://localhost:8000/api",
       ),

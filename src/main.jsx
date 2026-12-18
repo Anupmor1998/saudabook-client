@@ -56,30 +56,79 @@ if (typeof window !== "undefined") {
 }
 
 setupAxiosInterceptors(store);
+
+const CURRENT_BUILD_ID = typeof __APP_BUILD_ID__ !== "undefined" ? __APP_BUILD_ID__ : "";
+const BUILD_RELOAD_KEY = "sauda_reloaded_build_id";
+
+async function clearStaleAppCaches() {
+  if (typeof window === "undefined" || !("caches" in window)) return;
+  try {
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter((k) => k.includes("workbox-precache") || k.includes("assets-cache"))
+        .map((k) => caches.delete(k)),
+    );
+  } catch {
+    // ignore cache clear errors
+  }
+}
+
+async function checkDeployedVersion(registration) {
+  if (!CURRENT_BUILD_ID || typeof fetch === "undefined") return;
+  try {
+    const res = await fetch(`/version.json?t=${Date.now()}`, {
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache" },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const remoteBuildId = data?.buildId ? String(data.buildId) : "";
+    if (!remoteBuildId || remoteBuildId === CURRENT_BUILD_ID) return;
+
+    // Guard against reload loop for the same remote buildId
+    if (sessionStorage.getItem(BUILD_RELOAD_KEY) === remoteBuildId) return;
+    sessionStorage.setItem(BUILD_RELOAD_KEY, remoteBuildId);
+
+    await clearStaleAppCaches();
+    if (registration) {
+      await registration.update().catch(() => {});
+    }
+    window.location.reload();
+  } catch {
+    // ignore network/offline errors
+  }
+}
+
 registerSW({
   immediate: true,
   onRegisteredSW(_swUrl, registration) {
-    if (!registration) return;
-    let lastCheck = Date.now();
+    let lastCheck = 0;
     const checkForUpdate = () => {
       const now = Date.now();
-      if (now - lastCheck < 60 * 1000) return;
+      if (now - lastCheck < 30 * 1000) return;
       lastCheck = now;
-      registration.update().catch(() => {});
+      if (registration) {
+        registration.update().catch(() => {});
+      }
+      checkDeployedVersion(registration);
     };
+
+    checkForUpdate();
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         checkForUpdate();
       }
     });
+    window.addEventListener("focus", checkForUpdate);
     setInterval(() => {
       if (document.visibilityState === "visible") {
         checkForUpdate();
       }
-    }, 15 * 60 * 1000);
+    }, 5 * 60 * 1000);
   },
   onOfflineReady() {
-    console.info("[PWA] Application ready for offline use.");
+    console.info("[PWA] Application ready.");
   },
 });
 
