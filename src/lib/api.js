@@ -98,17 +98,11 @@ export async function resetPassword(data) {
 }
 
 export async function getDashboardSummary(params = {}) {
-  const response = await axiosClient.get("/dashboard/summary", {
-    params: normalizeListParams(params),
-  });
-  return response.data;
+  return cachedGet("dashboard", "/dashboard/summary", params, 60000);
 }
 
 export async function getAnalytics(params = {}) {
-  const response = await axiosClient.get("/dashboard/analytics", {
-    params: normalizeListParams(params),
-  });
-  return response.data;
+  return cachedGet("analytics", "/dashboard/analytics", params, 60000);
 }
 
 export async function createParty(data) {
@@ -157,7 +151,7 @@ export async function getCustomerDuplicateGroups() {
 
 export async function updateCustomer(id, data) {
   const response = await axiosClient.put(`/customers/${id}`, data);
-  invalidateMasterCache("customers");
+  invalidateMasterCache("customers", "dashboard", "analytics");
   return response.data;
 }
 
@@ -176,7 +170,7 @@ export async function deleteCustomer(id) {
 
 export async function mergeCustomer(id, data) {
   const response = await axiosClient.post(`/customers/${id}/merge`, data);
-  invalidateMasterCache("customers");
+  invalidateMasterCache("customers", "dashboard", "analytics");
   return response.data;
 }
 
@@ -198,7 +192,7 @@ export async function getManufacturerDuplicateGroups() {
 
 export async function updateManufacturer(id, data) {
   const response = await axiosClient.put(`/manufacturers/${id}`, data);
-  invalidateMasterCache("manufacturers");
+  invalidateMasterCache("manufacturers", "dashboard", "analytics");
   return response.data;
 }
 
@@ -217,7 +211,7 @@ export async function deleteManufacturer(id) {
 
 export async function mergeManufacturer(id, data) {
   const response = await axiosClient.post(`/manufacturers/${id}/merge`, data);
-  invalidateMasterCache("manufacturers");
+  invalidateMasterCache("manufacturers", "dashboard", "analytics");
   return response.data;
 }
 
@@ -278,11 +272,13 @@ export async function getSuggestedLotMeters(params = {}) {
 
 export async function createOrder(data) {
   const response = await axiosClient.post("/orders", data);
+  invalidateMasterCache("dashboard", "analytics");
   return response.data;
 }
 
 export async function updateOrder(id, data) {
   const response = await axiosClient.put(`/orders/${id}`, data);
+  invalidateMasterCache("dashboard", "analytics");
   return response.data;
 }
 
@@ -305,6 +301,7 @@ export async function getOrderActivityFeed(params = {}) {
 
 export async function deleteOrder(id) {
   const response = await axiosClient.delete(`/orders/${id}`);
+  invalidateMasterCache("dashboard", "analytics");
   return response.data;
 }
 
@@ -461,7 +458,7 @@ export async function deleteMyAccount(data) {
 
 export async function updateMyPreferences(data) {
   const response = await axiosClient.put("/users/me/preferences", data);
-  invalidateMasterCache("profile");
+  invalidateMasterCache("profile", "dashboard", "analytics");
   return response.data;
 }
 
@@ -593,6 +590,7 @@ export async function getEligibleOrdersForPayment(params = {}) {
 
 export async function createPaymentEntry(data) {
   const response = await axiosClient.post("/payments", data);
+  invalidateMasterCache("dashboard", "analytics");
   trackEvent("payment_entry_created", {
     partyType: data.partyType,
     paymentMode: data.paymentMode,
@@ -603,6 +601,7 @@ export async function createPaymentEntry(data) {
 
 export async function updatePaymentEntry(id, data) {
   const response = await axiosClient.put(`/payments/${id}`, data);
+  invalidateMasterCache("dashboard", "analytics");
   trackEvent("payment_entry_updated", {
     partyType: data.partyType,
     paymentMode: data.paymentMode,
@@ -632,16 +631,19 @@ export async function getSettlementPreview(params = {}) {
 
 export async function settleCustomerPeriod(data = {}) {
   const response = await axiosClient.post("/payments/settle-period", data);
+  invalidateMasterCache("dashboard", "analytics");
   return response.data;
 }
 
 export async function settleCustomerAccount(id, data = {}) {
   const response = await axiosClient.post(`/payments/${id}/settle`, data);
+  invalidateMasterCache("dashboard", "analytics");
   return response.data;
 }
 
 export async function deletePaymentEntry(id) {
   const response = await axiosClient.delete(`/payments/${id}`);
+  invalidateMasterCache("dashboard", "analytics");
   return response.data;
 }
 
