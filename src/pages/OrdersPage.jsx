@@ -317,6 +317,7 @@ function OrdersPage() {
     deliveryDateFrom: "",
     deliveryDateTo: "",
     dyeingGuarantees: false,
+    isRr: false,
     rdEnabled: false,
     customerRd: "0",
     manufacturerRd: "0",
@@ -486,6 +487,7 @@ function OrdersPage() {
       deliveryDateFrom: toDateInput(item.deliveryDateFrom),
       deliveryDateTo: toDateInput(item.deliveryDateTo),
       dyeingGuarantees: Boolean(item.dyeingGuarantees),
+      isRr: Boolean(item.isRr),
       rdEnabled: Number(item.customerRd || 0) > 0 || Number(item.manufacturerRd || 0) > 0,
       customerRd: Number(item.customerRd || 0) > 0 ? String(item.customerRd) : "0",
       manufacturerRd: Number(item.manufacturerRd || 0) > 0 ? String(item.manufacturerRd) : "0",
@@ -554,6 +556,7 @@ function OrdersPage() {
       deliveryDateFrom: form.deliveryDateFrom || null,
       deliveryDateTo: form.deliveryDateTo || null,
       dyeingGuarantees: Boolean(form.dyeingGuarantees),
+      isRr: Boolean(form.isRr),
       customerRd: form.rdEnabled && Number(form.customerRd) > 0 ? Number(form.customerRd) : null,
       manufacturerRd: form.rdEnabled && Number(form.manufacturerRd) > 0 ? Number(form.manufacturerRd) : null,
       remarks: form.remarks?.trim() || null,
@@ -742,8 +745,9 @@ function OrdersPage() {
         : form.quantityUnit === "LOT"
         ? quantity * lotMetersBasis
         : quantity * (lotMetersBasis / TAKKA_PER_LOT);
-    return roundCurrency((meter * rate + meter * rate * GST_RATE) * (commissionPercent / 100));
-  }, [customers, form.customerId, form.quantity, form.quantityUnit, form.rate, lotMetersBasis]);
+    const gstMultiplier = form.isRr ? 1 : 1 + GST_RATE;
+    return roundCurrency(meter * rate * gstMultiplier * (commissionPercent / 100));
+  }, [customers, form.customerId, form.isRr, form.quantity, form.quantityUnit, form.rate, lotMetersBasis]);
 
   const columns = useMemo(
     () => [
@@ -1339,6 +1343,18 @@ function OrdersPage() {
                   }
                 />
                 <span className="text-sm muted-text">Dyeing guarantees</span>
+              </label>
+
+              <label className="inline-flex w-fit items-center gap-3">
+                <input
+                  className="theme-choice theme-checkbox"
+                  type="checkbox"
+                  checked={Boolean(form.isRr)}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, isRr: event.target.checked }))
+                  }
+                />
+                <span className="text-sm font-medium text-text">RR (Without GST)</span>
               </label>
 
               <button

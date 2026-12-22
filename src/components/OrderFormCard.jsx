@@ -180,6 +180,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
       deliveryDateFrom: "",
       deliveryDateTo: "",
       dyeingGuarantees: false,
+      isRr: false,
       remarks: "",
       customerRemark: "",
       manufacturerRemark: "",
@@ -191,6 +192,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
   const manufacturerName = watch("manufacturerName") || "";
   const quantityUnit = watch("quantityUnit") || "TAKKA";
   const qualityName = watch("qualityName") || "";
+  const isRr = Boolean(watch("isRr"));
   const remarksValue = watch("remarks") || "";
   const customerRemarkValue = watch("customerRemark") || "";
   const manufacturerRemarkValue = watch("manufacturerRemark") || "";
@@ -227,13 +229,14 @@ function OrderFormCard({ refreshSignal = 0 }) {
         : quantity * (lotMetersBasis / TAKKA_PER_LOT);
 
     const baseAmount = meter * rate;
-    const gstAmount = baseAmount * GST_RATE;
+    const gstAmount = isRr ? 0 : baseAmount * GST_RATE;
     return roundCurrency((baseAmount + gstAmount) * (selectedCustomerCommissionPercent / 100));
   }, [
     rate,
     quantity,
     quantityUnit,
     lotMetersBasis,
+    isRr,
     selectedCustomerCommissionBase,
     selectedCustomerCommissionPercent,
     selectedCustomerLotRate,
@@ -779,6 +782,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
       deliveryDateFrom: values.deliveryDateFrom || null,
       deliveryDateTo: values.deliveryDateTo || null,
       dyeingGuarantees: Boolean(values.dyeingGuarantees),
+      isRr: Boolean(values.isRr),
       customerRd: rdEnabled && Number(customerRd) > 0 ? Number(customerRd) : null,
       manufacturerRd: rdEnabled && Number(manufacturerRd) > 0 ? Number(manufacturerRd) : null,
       remarks: values.remarks?.trim() || null,
@@ -821,6 +825,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
       setValue("deliveryDateFrom", "");
       setValue("deliveryDateTo", "");
       setValue("dyeingGuarantees", false);
+      setValue("isRr", false);
       setRdEnabled(false);
       setCustomerRd("0");
       setManufacturerRd("0");
@@ -1053,6 +1058,15 @@ function OrderFormCard({ refreshSignal = 0 }) {
               <span className="text-sm muted-text">Dyeing guarantees</span>
             </label>
 
+            <label className="inline-flex w-fit items-center gap-3">
+              <input
+                className="theme-choice theme-checkbox"
+                type="checkbox"
+                {...register("isRr")}
+              />
+              <span className="text-sm font-medium text-text">RR (Without GST)</span>
+            </label>
+
             <button
               type="button"
               role="switch"
@@ -1188,7 +1202,7 @@ function OrderFormCard({ refreshSignal = 0 }) {
             <p className="text-xs muted-text">
               {selectedCustomerCommissionBase === "LOT"
                 ? `Rate: ₹${selectedCustomerLotRate}/lot`
-                : `Rate: ${selectedCustomerCommissionPercent}% + GST`}
+                : `Rate: ${selectedCustomerCommissionPercent}%${isRr ? " (RR)" : " + GST"}`}
             </p>
             {needsLotMetersBasis && Number(quantity) > 0 ? (
               <p className="mt-0.5 text-[11px] muted-text">

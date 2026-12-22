@@ -44,6 +44,7 @@ const orderSchema = yup.object({
       }
     ),
   dyeingGuarantees: yup.boolean().default(false),
+  isRr: yup.boolean().default(false),
   remarks: yup
     .string()
     .trim()
