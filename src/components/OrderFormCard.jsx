@@ -155,6 +155,9 @@ function OrderFormCard({ refreshSignal = 0 }) {
   const [pendingQualityName, setPendingQualityName] = useState("");
   const [pendingOrderValues, setPendingOrderValues] = useState(null);
   const [isSavingQuality, setIsSavingQuality] = useState(false);
+  const [rdEnabled, setRdEnabled] = useState(false);
+  const [customerRd, setCustomerRd] = useState("0");
+  const [manufacturerRd, setManufacturerRd] = useState("0");
 
   const {
     register,
@@ -776,6 +779,8 @@ function OrderFormCard({ refreshSignal = 0 }) {
       deliveryDateFrom: values.deliveryDateFrom || null,
       deliveryDateTo: values.deliveryDateTo || null,
       dyeingGuarantees: Boolean(values.dyeingGuarantees),
+      customerRd: rdEnabled && Number(customerRd) > 0 ? Number(customerRd) : null,
+      manufacturerRd: rdEnabled && Number(manufacturerRd) > 0 ? Number(manufacturerRd) : null,
       remarks: values.remarks?.trim() || null,
       customerRemark: values.customerRemark?.trim() || null,
       manufacturerRemark: values.manufacturerRemark?.trim() || null,
@@ -816,6 +821,9 @@ function OrderFormCard({ refreshSignal = 0 }) {
       setValue("deliveryDateFrom", "");
       setValue("deliveryDateTo", "");
       setValue("dyeingGuarantees", false);
+      setRdEnabled(false);
+      setCustomerRd("0");
+      setManufacturerRd("0");
       setValue("remarks", "");
       setValue("customerRemark", "");
       setValue("manufacturerRemark", "");
@@ -1035,14 +1043,70 @@ function OrderFormCard({ refreshSignal = 0 }) {
         </div>
 
         <div className="space-y-3">
-          <label className="inline-flex w-fit items-center gap-3">
-            <input
-              className="theme-choice theme-checkbox"
-              type="checkbox"
-              {...register("dyeingGuarantees")}
-            />
-            <span className="text-sm muted-text">Dyeing guarantees</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-6">
+            <label className="inline-flex w-fit items-center gap-3">
+              <input
+                className="theme-choice theme-checkbox"
+                type="checkbox"
+                {...register("dyeingGuarantees")}
+              />
+              <span className="text-sm muted-text">Dyeing guarantees</span>
+            </label>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={rdEnabled}
+              onClick={() => setRdEnabled((prev) => !prev)}
+              className="inline-flex items-center gap-2.5 text-sm"
+            >
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  rdEnabled ? "bg-accent" : "bg-border"
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                    rdEnabled ? "translate-x-4" : "translate-x-1"
+                  }`}
+                />
+              </span>
+              <span className="font-medium text-text">RD (Rate Difference)</span>
+            </button>
+          </div>
+
+          {rdEnabled ? (
+            <div className="grid gap-3 rounded-xl border border-border bg-bg/40 p-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium muted-text">
+                  Customer RD (Rs. / Meter)
+                </span>
+                <input
+                  className="form-input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={customerRd}
+                  onChange={(event) => setCustomerRd(event.target.value)}
+                  placeholder="0"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium muted-text">
+                  Manufacturer RD (Rs. / Meter)
+                </span>
+                <input
+                  className="form-input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={manufacturerRd}
+                  onChange={(event) => setManufacturerRd(event.target.value)}
+                  placeholder="0"
+                />
+              </label>
+            </div>
+          ) : null}
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">

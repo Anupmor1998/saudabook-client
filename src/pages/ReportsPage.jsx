@@ -157,6 +157,7 @@ function ReportsPage() {
   const [qualities, setQualities] = useState([]);
 
   const [filters, setFilters] = useState({
+    reportCategory: "commission",
     rangePreset: "CURRENT_FINANCIAL_YEAR",
     from: "",
     to: "",
@@ -247,6 +248,7 @@ function ReportsPage() {
       : filters.manufacturerId || "";
 
     return {
+      reportCategory: filters.reportCategory || "commission",
       from: filters.from,
       to: filters.to,
       customerId: custVal,
@@ -541,6 +543,31 @@ function ReportsPage() {
           Select filters and export Excel or PDF reports for FY{" "}
           {getFinancialYearLabel(selectedFinancialYearStart)}.
         </p>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-b border-border pb-3">
+          <button
+            type="button"
+            onClick={() => updateFilter("reportCategory", "commission")}
+            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+              filters.reportCategory === "commission"
+                ? "bg-accent text-white shadow-sm"
+                : "border border-border/80 bg-surface text-muted-text hover:bg-bg hover:text-text"
+            }`}
+          >
+            Commission Reports
+          </button>
+          <button
+            type="button"
+            onClick={() => updateFilter("reportCategory", "rd")}
+            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+              filters.reportCategory === "rd"
+                ? "bg-accent text-white shadow-sm"
+                : "border border-border/80 bg-surface text-muted-text hover:bg-bg hover:text-text"
+            }`}
+          >
+            RD Reports
+          </button>
+        </div>
 
         <div
           className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3"

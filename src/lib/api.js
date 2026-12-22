@@ -647,8 +647,10 @@ export async function deletePaymentEntry(id) {
   return response.data;
 }
 
-export async function getManufacturerPaymentSummary(manufacturerId) {
-  const response = await axiosClient.get(`/payments/manufacturer-summary/${manufacturerId}`);
+export async function getManufacturerPaymentSummary(manufacturerId, params = {}) {
+  const response = await axiosClient.get(`/payments/manufacturer-summary/${manufacturerId}`, {
+    params: normalizeListParams(params),
+  });
   return response.data;
 }
 

@@ -89,6 +89,7 @@ function PaymentsPage() {
   usePageTour("payments");
 
   // --- Form State ---
+  const [paymentCategory, setPaymentCategory] = useState("COMMISSION"); // 'COMMISSION' | 'RD'
   const [partyType, setPartyType] = useState("CUSTOMER"); // 'CUSTOMER' | 'MANUFACTURER'
   const [nextSerialNo, setNextSerialNo] = useState(1);
   const [customerId, setCustomerId] = useState("");
@@ -227,14 +228,16 @@ function PaymentsPage() {
     }
     try {
       setLoadingManufacturerSummary(true);
-      const data = await getManufacturerPaymentSummary(idToFetch);
+      const data = await getManufacturerPaymentSummary(idToFetch, {
+        paymentCategory,
+      });
       setManufacturerSummary(data);
     } catch (err) {
       console.error("Failed to load manufacturer summary", err);
     } finally {
       setLoadingManufacturerSummary(false);
     }
-  }, [partyType, manufacturerId]);
+  }, [partyType, manufacturerId, paymentCategory]);
 
   useEffect(() => {
     if (partyType !== "MANUFACTURER" || !manufacturerId) {
@@ -326,6 +329,7 @@ function PaymentsPage() {
         page,
         limit: pageSize,
         search: debouncedSearch,
+        paymentCategory,
         partyType: filterPartyType || undefined,
         paymentMode: filterMode,
         adjustedAgainst: filterAdjusted,
@@ -359,6 +363,7 @@ function PaymentsPage() {
     filterDateFrom,
     filterDateTo,
     selectedFinancialYearStart,
+    paymentCategory,
   ]);
 
   useEffect(() => {
@@ -404,6 +409,7 @@ function PaymentsPage() {
           customerId,
           from: orderDateFrom,
           to: orderDateTo,
+          paymentCategory,
           excludePaymentEntryId: customEntryId || editingEntry?.id || undefined,
         });
 
@@ -717,6 +723,7 @@ function PaymentsPage() {
       if (partyType === "MANUFACTURER") {
         const payload = {
           partyType: "MANUFACTURER",
+          paymentCategory,
           manufacturerId,
           date,
           paymentMode,
@@ -735,6 +742,7 @@ function PaymentsPage() {
       } else {
         const payload = {
           partyType: "CUSTOMER",
+          paymentCategory,
           customerId,
           date,
           paymentMode,
@@ -958,6 +966,7 @@ function PaymentsPage() {
           customerId: cId,
           from: resolvedFrom,
           to: resolvedTo,
+          paymentCategory,
         });
         setSettlementPreviewData(preview);
         const orderIds = (preview.orders || []).map((o) => o.id);
@@ -981,7 +990,7 @@ function PaymentsPage() {
         setLoadingSettlementPreview(false);
       }
     },
-    [customerId, orderDateFrom, orderDateTo, selectedFinancialYearStart],
+    [customerId, orderDateFrom, orderDateTo, selectedFinancialYearStart, paymentCategory],
   );
 
   const handleReloadSettlementPreview = async (overrideFrom, overrideTo) => {
@@ -996,6 +1005,7 @@ function PaymentsPage() {
         customerId: settlementCustomerId,
         from: fromVal,
         to: toVal,
+        paymentCategory,
       });
       setSettlementPreviewData(preview);
       const orderIds = (preview.orders || []).map((o) => o.id);
@@ -1082,6 +1092,7 @@ function PaymentsPage() {
         customerId: settlementCustomerId,
         orderDateFrom: settlementFromDate,
         orderDateTo: settlementToDate,
+        paymentCategory,
         paymentEntryIds: selectedSettlementPaymentIds,
         selectedOrderIds: selectedSettlementOrderIds,
         finalSettledAmount: numericAmount,
@@ -1131,18 +1142,49 @@ function PaymentsPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner & Title */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-text">
             Payment Module
           </h1>
           <p className="mt-1 text-sm muted-text">
-            Record payments, adjust against customer orders or partial accounts
+            Record {paymentCategory === "RD" ? "RD (Rate Difference)" : "commission"} payments, adjust against customer orders or partial accounts
             for F.Y.{" "}
             <span className="font-semibold text-text">
               {getFinancialYearLabel(selectedFinancialYearStart)}
             </span>
           </p>
+        </div>
+
+        <div className="inline-flex w-fit rounded-xl border border-border bg-surface p-1 shadow-sm">
+          {[
+            { id: "COMMISSION", label: "Commission Payments" },
+            { id: "RD", label: "RD Payments" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                if (paymentCategory === tab.id) return;
+                setPaymentCategory(tab.id);
+                setPage(1);
+                setEligibleOrders([]);
+                setSelectedOrderIds([]);
+                setOrderAllocations({});
+                setManufacturerSummary(null);
+                if (editingEntry) {
+                  handleCancelEdit();
+                }
+              }}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                paymentCategory === tab.id
+                  ? "bg-accent text-white shadow-sm"
+                  : "muted-text hover:text-text"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -1443,7 +1485,9 @@ function PaymentsPage() {
               ) : manufacturerSummary ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 pt-1">
                   <div className="rounded-lg bg-surface border border-border p-2.5">
-                    <span className="block text-xs muted-text">Total Commission</span>
+                    <span className="block text-xs muted-text">
+                      {paymentCategory === "RD" ? "Total RD" : "Total Commission"}
+                    </span>
                     <strong className="block text-sm font-bold text-text">
                       {formatCurrency(manufacturerSummary.totalCommissionEarned)}
                     </strong>
@@ -1658,7 +1702,9 @@ function PaymentsPage() {
                         {selectedOrderIds.length} orders
                       </span>
                       <span className="text-border">|</span>
-                      <span className="muted-text">Total Commission Due:</span>
+                      <span className="muted-text">
+                        {paymentCategory === "RD" ? "Total RD Due:" : "Total Commission Due:"}
+                      </span>
                       <span className="font-semibold text-text">
                         {formatCurrency(selectedOrdersTotalCommission)}
                       </span>
@@ -3267,7 +3313,7 @@ function PaymentsPage() {
 
               <div className="rounded-xl border border-blue-200 bg-blue-50/50 dark:border-blue-900/50 dark:bg-blue-950/20 p-3.5">
                 <span className="block text-xs font-semibold text-blue-800 dark:text-blue-300">
-                  Total Commission Due
+                  {paymentCategory === "RD" ? "Total RD Due" : "Total Commission Due"}
                 </span>
                 <span className="block text-xl font-bold text-blue-600 dark:text-blue-400 mt-1">
                   {formatCurrency(totalCommissionDueSelected)}
@@ -3689,7 +3735,11 @@ function PaymentsPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="muted-text">
-                    {hasPartPayment ? "Paying Against Target:" : "Total Commission Due:"}
+                    {hasPartPayment
+                      ? "Paying Against Target:"
+                      : paymentCategory === "RD"
+                        ? "Total RD Due:"
+                        : "Total Commission Due:"}
                   </span>
                   <span className="font-semibold text-text">
                     {formatCurrency(orderSettlementInfo.totalDue)}
