@@ -8,6 +8,20 @@ function normalize(value) {
   return (value || "").trim().toLowerCase();
 }
 
+function toggleMultiSelectValue(currentValue, optionValue) {
+  const token = String(optionValue || "").trim();
+  if (!token) return currentValue || "";
+  const parts = String(currentValue || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const exists = parts.some((part) => normalize(part) === normalize(token));
+  if (exists) {
+    return parts.filter((part) => normalize(part) !== normalize(token)).join(", ");
+  }
+  return [...parts, token].join(", ");
+}
+
 function AutocompleteInput({
   label,
   value,
@@ -20,6 +34,7 @@ function AutocompleteInput({
   error,
   helperText,
   multiline = false,
+  multiSelect = false,
   inputClassName = "",
 }) {
   const [open, setOpen] = useState(false);
@@ -29,8 +44,19 @@ function AutocompleteInput({
 
   const trimmedValue = (value || "").trim();
 
+  const selectedTokenSet = useMemo(() => {
+    if (!multiSelect) return new Set();
+    return new Set(
+      String(value || "")
+        .split(",")
+        .map((part) => normalize(part))
+        .filter(Boolean)
+    );
+  }, [multiSelect, value]);
+
   const filteredOptions = useMemo(() => {
-    const query = normalize(value);
+    const rawQuery = multiSelect ? String(value || "").split(",").pop() : value;
+    const query = normalize(rawQuery);
     if (!query) {
       return sortedOptions;
     }
@@ -39,7 +65,7 @@ function AutocompleteInput({
       (item) =>
         normalize(item.label).includes(query) || normalize(item.helperText).includes(query)
     );
-  }, [sortedOptions, value]);
+  }, [multiSelect, sortedOptions, value]);
 
   const hasExactMatch = useMemo(() => {
     if (!trimmedValue) return false;
@@ -134,24 +160,48 @@ function AutocompleteInput({
               <div className="relative" style={{ height: totalHeight || 0 }}>
                 {visibleOptions.map((option, index) => {
                   const optionIndex = startIndex + index;
+                  const isSelected =
+                    multiSelect && selectedTokenSet.has(normalize(option.value ?? option.label));
                   return (
                     <button
                       key={`${option.value}-${option.label}`}
                       type="button"
-                      className="absolute left-0 right-0 block w-full px-3 py-2 text-left hover:bg-bg"
+                      className={`absolute left-0 right-0 flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-bg ${
+                        isSelected ? "bg-accent/10 font-medium text-accent" : ""
+                      }`}
                       style={{
                         top: optionIndex * VIRTUAL_ROW_HEIGHT,
                         height: VIRTUAL_ROW_HEIGHT,
                       }}
                       onMouseDown={(event) => {
                         event.preventDefault();
-                        onSelect(option);
-                        setOpen(false);
+                        if (multiSelect) {
+                          onChange(toggleMultiSelectValue(value, option.value ?? option.label));
+                        } else {
+                          onSelect(option);
+                          setOpen(false);
+                        }
                       }}
                     >
-                      <span className="block truncate text-sm">{option.label}</span>
-                      {option.helperText ? (
-                        <span className="mt-0.5 block truncate text-xs muted-text">{option.helperText}</span>
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-sm">{option.label}</span>
+                        {option.helperText ? (
+                          <span className="mt-0.5 block truncate text-xs muted-text">{option.helperText}</span>
+                        ) : null}
+                      </div>
+                      {isSelected ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4 shrink-0 text-accent"
+                          aria-hidden="true"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
                       ) : null}
                     </button>
                   );

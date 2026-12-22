@@ -1132,9 +1132,10 @@ function OrderFormCard({ refreshSignal = 0 }) {
               setValue("remarks", option.value, { shouldValidate: true, shouldDirty: true })
             }
             options={remarkOptions}
-            placeholder={remarkOptions.length ? "Type or pick a saved remark" : "Type custom remark"}
+            placeholder={remarkOptions.length ? "Type or pick saved remarks" : "Type custom remark"}
             error={errors.remarks?.message}
             multiline
+            multiSelect
             inputClassName="min-h-24"
           />
 
@@ -1148,9 +1149,10 @@ function OrderFormCard({ refreshSignal = 0 }) {
               setValue("customerRemark", option.value, { shouldValidate: true, shouldDirty: true })
             }
             options={remarkOptions}
-            placeholder={remarkOptions.length ? "Type or pick a saved remark" : "Type custom customer remark"}
+            placeholder={remarkOptions.length ? "Type or pick saved remarks" : "Type custom customer remark"}
             error={errors.customerRemark?.message}
             multiline
+            multiSelect
             inputClassName="min-h-24"
           />
 
@@ -1164,9 +1166,10 @@ function OrderFormCard({ refreshSignal = 0 }) {
               setValue("manufacturerRemark", option.value, { shouldValidate: true, shouldDirty: true })
             }
             options={remarkOptions}
-            placeholder={remarkOptions.length ? "Type or pick a saved remark" : "Type custom manufacturer remark"}
+            placeholder={remarkOptions.length ? "Type or pick saved remarks" : "Type custom manufacturer remark"}
             error={errors.manufacturerRemark?.message}
             multiline
+            multiSelect
             inputClassName="min-h-24"
           />
         </div>

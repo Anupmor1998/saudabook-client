@@ -1451,8 +1451,9 @@ function OrdersPage() {
                 onChange={(value) => setForm((prev) => ({ ...prev, remarks: value }))}
                 onSelect={(option) => setForm((prev) => ({ ...prev, remarks: option.value }))}
                 options={remarkOptions}
-                placeholder={remarkOptions.length ? "Type or pick a saved remark" : "Type custom remark"}
+                placeholder={remarkOptions.length ? "Type or pick saved remarks" : "Type custom remark"}
                 multiline
+                multiSelect
                 inputClassName="min-h-24"
               />
 
@@ -1464,8 +1465,9 @@ function OrdersPage() {
                   setForm((prev) => ({ ...prev, customerRemark: option.value }))
                 }
                 options={remarkOptions}
-                placeholder={remarkOptions.length ? "Type or pick a saved remark" : "Type custom customer remark"}
+                placeholder={remarkOptions.length ? "Type or pick saved remarks" : "Type custom customer remark"}
                 multiline
+                multiSelect
                 inputClassName="min-h-24"
               />
 
@@ -1479,8 +1481,9 @@ function OrdersPage() {
                   setForm((prev) => ({ ...prev, manufacturerRemark: option.value }))
                 }
                 options={remarkOptions}
-                placeholder={remarkOptions.length ? "Type or pick a saved remark" : "Type custom manufacturer remark"}
+                placeholder={remarkOptions.length ? "Type or pick saved remarks" : "Type custom manufacturer remark"}
                 multiline
+                multiSelect
                 inputClassName="min-h-24"
               />
             </div>
