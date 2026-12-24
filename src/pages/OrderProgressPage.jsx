@@ -209,6 +209,8 @@ function normalizeOrderStatusQuery(value) {
   return ["PENDING", "COMPLETED", "CANCELLED", "TRANSFERRED"].includes(status) ? status : "PENDING";
 }
 
+const FOLLOW_UP_WHATSAPP_MESSAGE = "आज क्या किसका माल निकाला चालान का फोटो भेजे ।";
+
 function buildFollowUpWhatsAppLink(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
   if (!digits) {
@@ -216,19 +218,11 @@ function buildFollowUpWhatsAppLink(phone) {
   }
 
   const normalizedPhone = digits.startsWith("91") && digits.length === 12 ? digits : `91${digits.slice(-10)}`;
-  const message = "आज क्या माल निकला और क्या जाएगा";
-  return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(FOLLOW_UP_WHATSAPP_MESSAGE)}`;
 }
 
 function createFollowUpWhatsAppLink(phone) {
-  const digits = String(phone || "").replace(/\D/g, "");
-  if (!digits) {
-    return null;
-  }
-
-  const normalizedPhone = digits.startsWith("91") && digits.length === 12 ? digits : `91${digits.slice(-10)}`;
-  const message = "\u0906\u091c \u0915\u094d\u092f\u093e \u092e\u093e\u0932 \u0928\u093f\u0915\u0932\u093e \u0914\u0930 \u0915\u094d\u092f\u093e \u091c\u093e\u090f\u0917\u093e";
-  return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
+  return buildFollowUpWhatsAppLink(phone);
 }
 
 function OrderProgressPage() {
@@ -297,6 +291,56 @@ function OrderProgressPage() {
   const [completeLoading, setCompleteLoading] = useState(false);
   const [cancelItem, setCancelItem] = useState(null);
   const [cancelLoading, setCancelLoading] = useState(false);
+  const [pendingMfrsModalOpen, setPendingMfrsModalOpen] = useState(false);
+  const [pendingMfrsLoading, setPendingMfrsLoading] = useState(false);
+  const [pendingManufacturers, setPendingManufacturers] = useState([]);
+
+  async function openPendingManufacturersModal() {
+    setPendingMfrsModalOpen(true);
+    setPendingMfrsLoading(true);
+    try {
+      const payload = await getOrders({
+        status: "PENDING",
+        all: true,
+      });
+      const parsed = parseListResponse(payload);
+      const mfrMap = new Map();
+
+      parsed.items.forEach((order) => {
+        const mfr = order?.manufacturer;
+        const mfrId = order?.manufacturerId || mfr?.id;
+        if (!mfrId || !mfr) return;
+
+        if (!mfrMap.has(mfrId)) {
+          const display = formatPartyDisplay({
+            ...mfr,
+            firmName: mfr.firmName || order.manufacturerFirmName,
+          });
+          mfrMap.set(mfrId, {
+            id: mfrId,
+            primary: display.primary,
+            secondary: display.secondary,
+            phone: mfr.phone || "",
+            pendingCount: 0,
+          });
+        }
+        mfrMap.get(mfrId).pendingCount += 1;
+      });
+
+      const list = Array.from(mfrMap.values()).sort((a, b) =>
+        a.primary.localeCompare(b.primary, "en", { sensitivity: "base" })
+      );
+      setPendingManufacturers(list);
+    } catch (error) {
+      const message =
+        error?.response?.data?.message ||
+        error?.message ||
+        "Unable to load pending manufacturers.";
+      toast.error(message);
+    } finally {
+      setPendingMfrsLoading(false);
+    }
+  }
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -745,7 +789,28 @@ function OrderProgressPage() {
                 Only pending orders are shown here for FY {getFinancialYearLabel(selectedFinancialYearStart)}.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={openPendingManufacturersModal}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                >
+                  <path d="M4 6h16v10H7l-3 3V6Z" />
+                  <path d="M8 10h8" />
+                  <path d="M8 13h5" />
+                </svg>
+                <span>Pending Manufacturers</span>
+              </button>
               <span className="text-xs font-medium muted-text whitespace-nowrap">Sort by</span>
               <SearchableSelect
                 label=""
@@ -963,6 +1028,85 @@ function OrderProgressPage() {
               onConfirm={markCancelled}
               loading={cancelLoading}
             />
+          ) : null}
+
+          {pendingMfrsModalOpen ? (
+            <Modal
+              title={`Pending Manufacturers (${pendingManufacturers.length})`}
+              maxWidthClassName="max-w-2xl"
+              onClose={() => setPendingMfrsModalOpen(false)}
+              footer={
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    className="ghost-btn"
+                    onClick={() => setPendingMfrsModalOpen(false)}
+                  >
+                    Close
+                  </button>
+                </div>
+              }
+            >
+              {pendingMfrsLoading ? (
+                <div className="py-8 text-center text-sm muted-text">
+                  Loading manufacturers with pending orders...
+                </div>
+              ) : pendingManufacturers.length === 0 ? (
+                <div className="py-8 text-center text-sm muted-text">
+                  No manufacturers with pending orders found for this financial year.
+                </div>
+              ) : (
+                <div className="max-h-[60vh] divide-y divide-border overflow-y-auto rounded-xl border border-border">
+                  {pendingManufacturers.map((mfr) => {
+                    const link = createFollowUpWhatsAppLink(mfr.phone);
+                    return (
+                      <div
+                        key={mfr.id}
+                        className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-bg/50"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-text">
+                            {mfr.primary}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs muted-text">
+                            {mfr.secondary ? `${mfr.secondary} • ` : ""}
+                            {mfr.phone || "No phone"} • {mfr.pendingCount} pending{" "}
+                            {mfr.pendingCount === 1 ? "order" : "orders"}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!link) {
+                              toast.error("Manufacturer phone number is missing.");
+                              return;
+                            }
+                            window.open(link, "_blank", "noopener,noreferrer");
+                          }}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          >
+                            <path d="M4 6h16v10H7l-3 3V6Z" />
+                            <path d="M8 10h8" />
+                            <path d="M8 13h5" />
+                          </svg>
+                          <span>Follow Up</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Modal>
           ) : null}
         </div>
       )}
