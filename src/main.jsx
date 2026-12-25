@@ -11,6 +11,7 @@ import { setSession, setUserProfile, setUserTheme } from "./store/slices/authSli
 import store from "./store";
 import "./index.css";
 import "react-toastify/dist/ReactToastify.css";
+import { toast } from "react-toastify";
 import "./styles/driver-theme.css";
 
 // Clean up any legacy conflicting standalone service worker registrations
@@ -58,7 +59,7 @@ if (typeof window !== "undefined") {
 setupAxiosInterceptors(store);
 
 const CURRENT_BUILD_ID = typeof __APP_BUILD_ID__ !== "undefined" ? __APP_BUILD_ID__ : "";
-const BUILD_RELOAD_KEY = "sauda_reloaded_build_id";
+let promptedBuildId = "";
 
 async function clearStaleAppCaches() {
   if (typeof window === "undefined" || !("caches" in window)) return;
@@ -74,6 +75,14 @@ async function clearStaleAppCaches() {
   }
 }
 
+async function applyAppUpdate(registration) {
+  await clearStaleAppCaches();
+  if (registration) {
+    await registration.update().catch(() => {});
+  }
+  window.location.reload();
+}
+
 async function checkDeployedVersion(registration) {
   if (!CURRENT_BUILD_ID || typeof fetch === "undefined") return;
   try {
@@ -86,15 +95,32 @@ async function checkDeployedVersion(registration) {
     const remoteBuildId = data?.buildId ? String(data.buildId) : "";
     if (!remoteBuildId || remoteBuildId === CURRENT_BUILD_ID) return;
 
-    // Guard against reload loop for the same remote buildId
-    if (sessionStorage.getItem(BUILD_RELOAD_KEY) === remoteBuildId) return;
-    sessionStorage.setItem(BUILD_RELOAD_KEY, remoteBuildId);
+    // Prompt once per remote buildId so unsaved form state is never wiped by a surprise reload
+    if (promptedBuildId === remoteBuildId) return;
+    promptedBuildId = remoteBuildId;
 
-    await clearStaleAppCaches();
-    if (registration) {
-      await registration.update().catch(() => {});
-    }
-    window.location.reload();
+    toast.info(
+      ({ closeToast }) => (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs font-medium">New version available</span>
+          <button
+            type="button"
+            onClick={() => {
+              closeToast();
+              applyAppUpdate(registration);
+            }}
+            className="shrink-0 rounded bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800"
+          >
+            Reload
+          </button>
+        </div>
+      ),
+      {
+        toastId: "pwa-update-available",
+        autoClose: false,
+        closeOnClick: false,
+      },
+    );
   } catch {
     // ignore network/offline errors
   }
