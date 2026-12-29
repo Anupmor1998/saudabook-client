@@ -99,13 +99,13 @@ function NotificationBell() {
     };
   }, [fetchReminders]);
 
-  // 3. Fallback idle interval: Every 5 minutes ONLY while the document is visible
+  // 3. Fallback idle interval: Every 30 minutes while visible (avoids keeping Neon DB awake every 5m)
   useEffect(() => {
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
         fetchReminders();
       }
-    }, 300000); // 5 minutes idle refresh
+    }, 1800000); // 30 minutes idle refresh
 
     return () => clearInterval(interval);
   }, [fetchReminders]);

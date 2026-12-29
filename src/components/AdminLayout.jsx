@@ -176,13 +176,13 @@ function AdminLayout({ dark, onToggleTheme }) {
     }
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    // 4. Background safety polling (only when tab is visible)
+    // 4. Background safety polling (only when tab is visible; 10m to let Neon DB auto-suspend)
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
         lastStatsFetch = Date.now();
         loadSupportStats();
       }
-    }, 120000);
+    }, 600000);
 
     return () => {
       cancelled = true;
