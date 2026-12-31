@@ -759,6 +759,11 @@ export async function untagPartyQuality(params = {}) {
   return response.data;
 }
 
+export async function promoteDirectoryParty(data) {
+  const response = await axiosClient.post("/directory/promote", data);
+  return response.data;
+}
+
 export async function getSubscriptionStatus() {
   const response = await axiosClient.get("/subscription/status");
   return response.data;

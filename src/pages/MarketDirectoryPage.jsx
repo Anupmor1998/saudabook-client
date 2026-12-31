@@ -9,7 +9,10 @@ import { useAppSelector } from "../store/hooks";
 import FeatureGateCard from "../components/FeatureGateCard";
 import usePageTour from "../hooks/usePageTour";
 import {
+  getCustomers,
+  getManufacturers,
   getMarketDirectory,
+  promoteDirectoryParty,
   tagPartyQuality,
   untagPartyQuality,
 } from "../lib/api";
@@ -102,10 +105,14 @@ function MarketDirectoryPage() {
   const [loading, setLoading] = useState(false);
   const [copiedId, setCopiedId] = useState("");
 
-  // Modal state for Adding New Party
+  // Modal state for Adding / Tagging Party
   const [tagModalOpen, setTagModalOpen] = useState(false);
+  const [existingParties, setExistingParties] = useState({ buyer: [], seller: [] });
+  const [existingPartiesLoaded, setExistingPartiesLoaded] = useState(false);
   const [tagForm, setTagForm] = useState({
     partyType: "buyer",
+    partyMode: "new", // "existing" | "new"
+    partyId: "",
     newPartyFirmName: "",
     newPartyName: "",
     newPartyPhone: "",
@@ -169,6 +176,8 @@ function MarketDirectoryPage() {
     const matchedName = data.matchedQualities?.[0]?.name || data.selectedQuality?.name || qualityInput.trim();
     setTagForm({
       partyType,
+      partyMode: "new",
+      partyId: "",
       newPartyFirmName: "",
       newPartyName: "",
       newPartyPhone: "",
@@ -179,7 +188,18 @@ function MarketDirectoryPage() {
       notes: "",
     });
     setTagModalOpen(true);
-  }, [data.matchedQualities, data.selectedQuality, partyType, qualityInput]);
+    if (!existingPartiesLoaded) {
+      Promise.all([
+        getCustomers({ all: true }).catch(() => []),
+        getManufacturers({ all: true }).catch(() => []),
+      ]).then(([customersRes, manufacturersRes]) => {
+        const buyers = Array.isArray(customersRes) ? customersRes : customersRes?.items || [];
+        const sellers = Array.isArray(manufacturersRes) ? manufacturersRes : manufacturersRes?.items || [];
+        setExistingParties({ buyer: buyers, seller: sellers });
+        setExistingPartiesLoaded(true);
+      });
+    }
+  }, [data.matchedQualities, data.selectedQuality, existingPartiesLoaded, partyType, qualityInput]);
 
   // Filter all qualities for dropdown suggestion list
   const qualitySuggestions = useMemo(() => {
@@ -243,6 +263,14 @@ function MarketDirectoryPage() {
     setTimeout(() => setCopiedId(""), 2000);
   }
 
+  const partySelectOptions = useMemo(() => {
+    const list = existingParties[tagForm.partyType] || [];
+    return list.map((p) => ({
+      value: p.id,
+      label: [p.firmName || p.name, p.phone].filter(Boolean).join(" • "),
+    }));
+  }, [existingParties, tagForm.partyType]);
+
   async function handleSaveTag(e) {
     if (e) e.preventDefault();
 
@@ -250,21 +278,28 @@ function MarketDirectoryPage() {
     const name = (tagForm.newPartyName || "").trim();
     const cleanPhone = (tagForm.newPartyPhone || "").replace(/\D/g, "");
 
-    if (!firm && !name) {
-      toast.warn("Please enter a Firm Name or Contact Person Name");
-      return;
-    }
-    if (!cleanPhone) {
-      toast.warn("Please enter a Phone / WhatsApp Number");
-      return;
-    }
-    if (cleanPhone.length !== 10) {
-      toast.warn("Mobile number must be exactly 10 digits");
-      return;
-    }
-    if (!/^[6-9]/.test(cleanPhone)) {
-      toast.warn("Enter a valid Indian mobile number (must start with 6, 7, 8, or 9)");
-      return;
+    if (tagForm.partyMode === "existing") {
+      if (!tagForm.partyId) {
+        toast.warn(`Please select an existing ${tagForm.partyType === "buyer" ? "customer" : "manufacturer"}`);
+        return;
+      }
+    } else {
+      if (!firm && !name) {
+        toast.warn("Please enter a Firm Name or Contact Person Name");
+        return;
+      }
+      if (!cleanPhone) {
+        toast.warn("Please enter a Phone / WhatsApp Number");
+        return;
+      }
+      if (cleanPhone.length !== 10) {
+        toast.warn("Mobile number must be exactly 10 digits");
+        return;
+      }
+      if (!/^[6-9]/.test(cleanPhone)) {
+        toast.warn("Enter a valid Indian mobile number (must start with 6, 7, 8, or 9)");
+        return;
+      }
     }
 
     // Validate Quality
@@ -284,14 +319,19 @@ function MarketDirectoryPage() {
     try {
       const payload = {
         partyType: tagForm.partyType,
-        newParty: {
+        notes: (tagForm.notes || "").trim() || undefined,
+      };
+
+      if (tagForm.partyMode === "existing") {
+        payload.partyId = tagForm.partyId;
+      } else {
+        payload.newParty = {
           firmName: firm || name,
           name: name || firm,
           phone: cleanPhone,
           address: (tagForm.newPartyAddress || "").trim() || undefined,
-        },
-        notes: (tagForm.notes || "").trim() || undefined,
-      };
+        };
+      }
 
       if (tagForm.qualityMode === "existing") {
         payload.qualityId = tagForm.qualityId;
@@ -299,9 +339,9 @@ function MarketDirectoryPage() {
         payload.newQualityName = tagForm.newQualityName.trim();
       }
 
-      await tagPartyQuality(payload);
+      const res = await tagPartyQuality(payload);
       toast.success(
-        `${tagForm.partyType === "buyer" ? "Buyer" : "Seller"} added & tagged successfully!`
+        res?.message || `${tagForm.partyType === "buyer" ? "Buyer" : "Seller"} added & tagged successfully!`
       );
       setTagModalOpen(false);
       fetchData();
@@ -310,6 +350,17 @@ function MarketDirectoryPage() {
       toast.error(msg);
     } finally {
       setTagLoading(false);
+    }
+  }
+
+  async function handlePromoteParty(party) {
+    try {
+      const res = await promoteDirectoryParty({ partyType, partyId: party.id });
+      toast.success(res?.message || "Moved to Masters successfully");
+      setExistingPartiesLoaded(false);
+      fetchData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || "Failed to move party to Masters");
     }
   }
 
@@ -902,18 +953,18 @@ function MarketDirectoryPage() {
                           {(party.totalQuantity || 0).toLocaleString("en-IN")} {party.quantityUnit || "Takka"}
                         </span>
                       </div>
-
-                      {party.avgRate && party.avgRate !== party.lastRate ? (
-                        <div className="inline-flex items-center gap-1 shrink-0">
-                          <span className="text-muted-text text-[11px]">Avg:</span>
-                          <span className="font-semibold text-accent">{formatRate(party.avgRate)}</span>
-                        </div>
-                      ) : null}
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-text border-t border-border/50 pt-2 min-w-0 w-full">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="font-medium text-text">Known to {isBuyer ? "purchase" : "manufacture"} this quality</span>
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-text border-t border-border/50 pt-2 min-w-0 w-full">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                        <span className="font-medium text-text truncate">Known to {isBuyer ? "purchase" : "manufacture"} this quality</span>
+                      </div>
+                      {party.isDirectoryOnly ? (
+                        <span className="shrink-0 rounded bg-slate-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-muted-text">
+                          Directory Only
+                        </span>
+                      ) : null}
                     </div>
                   )}
 
@@ -1004,6 +1055,18 @@ function MarketDirectoryPage() {
                       </button>
                     ) : null}
 
+                    {/* Move Directory-Only lead to Masters/Orders */}
+                    {party.isDirectoryOnly ? (
+                      <button
+                        type="button"
+                        onClick={() => handlePromoteParty(party)}
+                        className="inline-flex h-7 sm:h-8 shrink-0 items-center gap-1 rounded-lg border border-accent/40 bg-accent/10 px-2 text-[11px] font-semibold text-accent hover:bg-accent/20 transition"
+                        title={`Add to ${isBuyer ? "Customers" : "Manufacturers"} Master for Orders`}
+                      >
+                        Move to Masters
+                      </button>
+                    ) : null}
+
                     {/* Untag Button (if party is tagged) */}
                     {party.isTagged ? (
                       <button
@@ -1067,7 +1130,7 @@ function MarketDirectoryPage() {
               <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-bg/60 p-1">
                 <button
                   type="button"
-                  onClick={() => setTagForm((prev) => ({ ...prev, partyType: "buyer" }))}
+                  onClick={() => setTagForm((prev) => ({ ...prev, partyType: "buyer", partyId: "" }))}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 px-3 text-xs font-semibold transition text-center ${
                     tagForm.partyType === "buyer"
                       ? "bg-accent text-white shadow-sm"
@@ -1084,7 +1147,7 @@ function MarketDirectoryPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTagForm((prev) => ({ ...prev, partyType: "seller" }))}
+                  onClick={() => setTagForm((prev) => ({ ...prev, partyType: "seller", partyId: "" }))}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 px-3 text-xs font-semibold transition text-center ${
                     tagForm.partyType === "seller"
                       ? "bg-accent text-white shadow-sm"
@@ -1102,83 +1165,125 @@ function MarketDirectoryPage() {
               </div>
             </div>
 
-            {/* Party Info Fields */}
-            <div className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-text uppercase tracking-wider">
-                      Firm / Company Name *
-                    </span>
-                    <input
-                      type="text"
-                      className="form-input text-xs sm:text-sm"
-                      placeholder="e.g. Radhey Shyam Fabrics"
-                      value={tagForm.newPartyFirmName}
-                      onChange={(e) => setTagForm((prev) => ({ ...prev, newPartyFirmName: e.target.value }))}
-                      autoFocus
-                    />
-                  </label>
-                </div>
-                <div>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-text uppercase tracking-wider">
-                      Contact Person Name
-                    </span>
-                    <input
-                      type="text"
-                      className="form-input text-xs sm:text-sm"
-                      placeholder="e.g. Ramesh Bhai"
-                      value={tagForm.newPartyName}
-                      onChange={(e) => setTagForm((prev) => ({ ...prev, newPartyName: e.target.value }))}
-                    />
-                  </label>
+            {/* Party Mode & Info Fields */}
+            <div className="rounded-xl border border-border bg-surface-muted/30 p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-text uppercase tracking-wider">
+                  {tagForm.partyType === "buyer" ? "Customer" : "Manufacturer"}
+                </span>
+                <div className="inline-flex rounded-lg border border-border bg-bg/80 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setTagForm((prev) => ({ ...prev, partyMode: "existing" }))}
+                    className={`rounded px-2.5 py-1 text-[11px] font-semibold transition ${
+                      tagForm.partyMode === "existing"
+                        ? "bg-accent text-white shadow-xs"
+                        : "text-muted-text hover:text-text"
+                    }`}
+                  >
+                    Select Existing
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTagForm((prev) => ({ ...prev, partyMode: "new" }))}
+                    className={`rounded px-2.5 py-1 text-[11px] font-semibold transition ${
+                      tagForm.partyMode === "new"
+                        ? "bg-accent text-white shadow-xs"
+                        : "text-muted-text hover:text-text"
+                    }`}
+                  >
+                    Add New
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-text uppercase tracking-wider">
-                      Phone / WhatsApp Number *
-                    </span>
-                    <div className="relative">
-                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-semibold text-muted-text">
-                        +91
-                      </div>
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        maxLength={10}
-                        className="form-input text-xs sm:text-sm pl-11"
-                        placeholder="9825012345"
-                        value={tagForm.newPartyPhone}
-                        onChange={(e) => {
-                          const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
-                          setTagForm((prev) => ({ ...prev, newPartyPhone: digits }));
-                        }}
-                      />
+              {tagForm.partyMode === "existing" ? (
+                <SearchableSelect
+                  label={`Select Existing ${tagForm.partyType === "buyer" ? "Customer" : "Manufacturer"}`}
+                  value={tagForm.partyId}
+                  onChange={(val) => setTagForm((prev) => ({ ...prev, partyId: val }))}
+                  options={partySelectOptions}
+                  placeholder={`Search ${tagForm.partyType === "buyer" ? "customer" : "manufacturer"} by name or phone...`}
+                />
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-text uppercase tracking-wider">
+                          Firm / Company Name *
+                        </span>
+                        <input
+                          type="text"
+                          className="form-input text-xs sm:text-sm"
+                          placeholder="e.g. Radhey Shyam Fabrics"
+                          value={tagForm.newPartyFirmName}
+                          onChange={(e) => setTagForm((prev) => ({ ...prev, newPartyFirmName: e.target.value }))}
+                          autoFocus
+                        />
+                      </label>
                     </div>
-                  </label>
-                  <p className="mt-1 text-[11px] muted-text">
-                    10-digit Indian mobile number (starts with 6, 7, 8, 9).
-                  </p>
+                    <div>
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-text uppercase tracking-wider">
+                          Contact Person Name
+                        </span>
+                        <input
+                          type="text"
+                          className="form-input text-xs sm:text-sm"
+                          placeholder="e.g. Ramesh Bhai"
+                          value={tagForm.newPartyName}
+                          onChange={(e) => setTagForm((prev) => ({ ...prev, newPartyName: e.target.value }))}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-text uppercase tracking-wider">
+                          Phone / WhatsApp Number *
+                        </span>
+                        <div className="relative">
+                          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-semibold text-muted-text">
+                            +91
+                          </div>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            className="form-input text-xs sm:text-sm pl-11"
+                            placeholder="9825012345"
+                            value={tagForm.newPartyPhone}
+                            onChange={(e) => {
+                              const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
+                              setTagForm((prev) => ({ ...prev, newPartyPhone: digits }));
+                            }}
+                          />
+                        </div>
+                      </label>
+                      <p className="mt-1 text-[11px] muted-text">
+                        10-digit Indian mobile number (deduplicates by phone; stays Market Directory-only until moved to Masters).
+                      </p>
+                    </div>
+                    <div>
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-text uppercase tracking-wider">
+                          City / Market Address
+                        </span>
+                        <input
+                          type="text"
+                          className="form-input text-xs sm:text-sm"
+                          placeholder="e.g. Ring Road, Surat"
+                          value={tagForm.newPartyAddress}
+                          onChange={(e) => setTagForm((prev) => ({ ...prev, newPartyAddress: e.target.value }))}
+                        />
+                      </label>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-text uppercase tracking-wider">
-                      City / Market Address
-                    </span>
-                    <input
-                      type="text"
-                      className="form-input text-xs sm:text-sm"
-                      placeholder="e.g. Ring Road, Surat"
-                      value={tagForm.newPartyAddress}
-                      onChange={(e) => setTagForm((prev) => ({ ...prev, newPartyAddress: e.target.value }))}
-                    />
-                  </label>
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Fabric Quality Section */}
