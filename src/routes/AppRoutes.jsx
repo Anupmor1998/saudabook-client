@@ -185,7 +185,8 @@ function AppRoutes({ dark, onToggleTheme }) {
             <DashboardLayout dark={dark} onToggleTheme={onToggleTheme} />
           }
         >
-          <Route index element={<HomePage />} />
+          {/* Only register index route when authenticated so React Router doesn't rank it above LandingPage */}
+          {isAuthenticated && <Route index element={<HomePage />} />}
           <Route path="dashboard" element={<DashboardOverviewPage />} />
           <Route path="masters" element={<MastersPage />} />
           <Route
