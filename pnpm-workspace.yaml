@@ -1,0 +1,13 @@
+shamefullyHoist: true
+
+overrides:
+  serialize-javascript: ^7.0.5
+  postcss-selector-parser: ^7.1.6
+  chokidar: ^4.0.3
+  braces: npm:@xiaoxige1/braces@^3.2.2
+
+allowBuilds:
+  '@firebase/util': true
+  core-js: true
+  esbuild: true
+  protobufjs: true
